@@ -54,6 +54,7 @@ export const calendarioRoutes = new Elysia({
       response: {
         201: 'successCalendarioCreated',
         400: 'validationError',
+        409: 'semestreConflictError',
       },
     },
   )
@@ -116,6 +117,7 @@ export const calendarioRoutes = new Elysia({
         200: 'successCalendario',
         400: 'validationError',
         404: 'notFound',
+        409: 'semestreConflictError',
       },
     },
   )

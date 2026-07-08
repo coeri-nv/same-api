@@ -43,6 +43,15 @@ export abstract class CalendarioRepository {
     return calendario ? toCalendarioResponse(calendario) : null
   }
 
+  static async findBySemestre(semestre: string): Promise<CalendarioResponseDTO | null> {
+    const [calendario] = await db
+      .select(CALENDARIO_SELECT_PUBLIC_FIELDS)
+      .from(calendarioTable)
+      .where(eq(calendarioTable.semestre, semestre))
+
+    return calendario ? toCalendarioResponse(calendario) : null
+  }
+
   static async update(
     id: string,
     data: UpdateCalendarioDTO,

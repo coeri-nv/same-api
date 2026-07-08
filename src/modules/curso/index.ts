@@ -141,6 +141,7 @@ export const cursoRoutes = new Elysia({
       response: {
         204: t.Null(),
         404: 'notFound',
+        409: 'cursoHasMatriculas',
       },
     },
   )

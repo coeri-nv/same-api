@@ -1,3 +1,7 @@
+import { AppError } from '@/errors/AppError'
+import { ErrorCode } from '@/errors/error-codes'
+import { HttpStatusCode } from '@/errors/http-status-codes'
+
 import type { CalendarioResponseDTO, CreateCalendarioDTO, UpdateCalendarioDTO } from './dtos'
 
 import { sanitizeString } from '../../validation/sanitize'
@@ -5,6 +9,7 @@ import {
   CalendarioCreationError,
   CalendarioDeleteError,
   CalendarioNotFoundError,
+  CalendarioSemestreConflictError,
   CalendarioUpdateError,
 } from './errors'
 import { CalendarioRepository } from './repository'
@@ -12,6 +17,9 @@ import { CalendarioRepository } from './repository'
 export abstract class CalendarioService {
   static async createCalendario(data: CreateCalendarioDTO): Promise<CalendarioResponseDTO> {
     try {
+      this.validateDateRange(data.dataInicio, data.dataFim)
+      await this.validateSemestreUniqueness(data.semestre)
+
       const created = await CalendarioRepository.create({
         dataFim: data.dataFim,
         dataInicio: data.dataInicio,
@@ -24,7 +32,7 @@ export abstract class CalendarioService {
 
       return created
     } catch (error) {
-      if (error instanceof CalendarioCreationError) throw error
+      if (error instanceof AppError) throw error
       throw this.throwCreateError(error)
     }
   }
@@ -71,7 +79,15 @@ export abstract class CalendarioService {
       const updateData: Partial<UpdateCalendarioDTO> = {}
 
       if (data.semestre !== undefined) {
+        await this.validateSemestreUniqueness(data.semestre, id)
         updateData.semestre = sanitizeString(data.semestre)
+      }
+
+      if (data.dataInicio !== undefined || data.dataFim !== undefined) {
+        this.validateDateRange(
+          data.dataInicio ?? currentCalendario.dataInicio,
+          data.dataFim ?? currentCalendario.dataFim,
+        )
       }
 
       if (data.dataInicio !== undefined) {
@@ -96,10 +112,7 @@ export abstract class CalendarioService {
 
       return updated
     } catch (error) {
-      if (error instanceof CalendarioNotFoundError) {
-        throw error
-      }
-      if (error instanceof CalendarioUpdateError) throw error
+      if (error instanceof AppError) throw error
       throw this.throwUpdateError(error)
     }
   }
@@ -112,5 +125,54 @@ export abstract class CalendarioService {
   private static throwUpdateError(error: unknown): never {
     console.error('[CalendarioService] update error:', error)
     throw new CalendarioUpdateError()
+  }
+
+  private static validateDateRange(dataInicio: string, dataFim: string): void {
+    const inicio = new Date(dataInicio)
+    const fim = new Date(dataFim)
+
+    if (Number.isNaN(inicio.getTime())) {
+      throw new AppError(
+        ErrorCode.VALIDATION_ERROR,
+        'Dados inválidos',
+        HttpStatusCode.BAD_REQUEST,
+        [{ field: 'dataInicio', message: 'Data de início inválida' }],
+      )
+    }
+
+    if (Number.isNaN(fim.getTime())) {
+      throw new AppError(
+        ErrorCode.VALIDATION_ERROR,
+        'Dados inválidos',
+        HttpStatusCode.BAD_REQUEST,
+        [{ field: 'dataFim', message: 'Data de fim inválida' }],
+      )
+    }
+
+    if (fim <= inicio) {
+      throw new AppError(
+        ErrorCode.VALIDATION_ERROR,
+        'Dados inválidos',
+        HttpStatusCode.BAD_REQUEST,
+        [
+          {
+            field: 'dataFim',
+            message: 'Data de fim deve ser posterior à data de início',
+          },
+        ],
+      )
+    }
+  }
+
+  private static async validateSemestreUniqueness(
+    semestre: string,
+    excludeId?: string,
+  ): Promise<void> {
+    const semestreNormalized = sanitizeString(semestre)
+    const existing = await CalendarioRepository.findBySemestre(semestreNormalized)
+
+    if (existing && (!excludeId || existing.id !== excludeId)) {
+      throw new CalendarioSemestreConflictError()
+    }
   }
 }

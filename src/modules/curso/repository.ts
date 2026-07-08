@@ -1,7 +1,7 @@
-import { eq } from 'drizzle-orm'
+import { count, eq } from 'drizzle-orm'
 
 import { db } from '@/database/client'
-import { curso as cursoTable } from '@/database/schema'
+import { curso as cursoTable, matricula as matriculaTable } from '@/database/schema'
 import { CommonValidators } from '@/validation/validators'
 
 import type { CreateCursoDTO, CursoResponseDTO, UpdateCursoDTO } from './dtos'
@@ -9,6 +9,17 @@ import type { CreateCursoDTO, CursoResponseDTO, UpdateCursoDTO } from './dtos'
 import { CURSO_SELECT_PUBLIC_FIELDS, toCursoResponse } from './mappers'
 
 export abstract class CursoRepository {
+  static async countMatriculas(cursoId: string): Promise<number> {
+    CommonValidators.id(cursoId)
+
+    const [result] = await db
+      .select({ total: count() })
+      .from(matriculaTable)
+      .where(eq(matriculaTable.cursoId, cursoId))
+
+    return result.total
+  }
+
   static async create(data: CreateCursoDTO): Promise<CursoResponseDTO | null> {
     const [created] = await db.insert(cursoTable).values(data).returning(CURSO_SELECT_PUBLIC_FIELDS)
 

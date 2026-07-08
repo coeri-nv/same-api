@@ -100,6 +100,45 @@ const validationError = t.Object(
   },
 )
 
+const cursoHasMatriculas = t.Object(
+  {
+    error: t.Object(
+      {
+        code: t.Literal('CURSO_HAS_MATRICULAS', {
+          description: 'Código de erro indicando que o curso possui matrículas vinculadas',
+          examples: ['CURSO_HAS_MATRICULAS'],
+        }),
+        details: t.Null({ description: 'Sem detalhes adicionais para este tipo de erro' }),
+        message: t.Literal('Curso não pode ser deletado pois possui matrículas vinculadas', {
+          description: 'Mensagem descritiva do erro',
+          examples: ['Curso não pode ser deletado pois possui matrículas vinculadas'],
+        }),
+        statusCode: t.Literal(409, {
+          description: 'Status HTTP 409 Conflict',
+          examples: [409],
+        }),
+      },
+      { description: 'Objeto com informações do erro de conflito' },
+    ),
+    success: t.Literal(false, { description: 'Indica falha na requisição' }),
+  },
+  {
+    description:
+      'Erro 409 retornado quando tenta deletar um curso que ainda possui matrículas vinculadas',
+    examples: [
+      {
+        error: {
+          code: 'CURSO_HAS_MATRICULAS',
+          details: null,
+          message: 'Curso não pode ser deletado pois possui matrículas vinculadas',
+          statusCode: 409,
+        },
+        success: false,
+      },
+    ],
+  },
+)
+
 const updateCurso = cursoUpdateSchema
 
 const curso = cursoSelectSchema
@@ -194,6 +233,7 @@ const successCursos = t.Object(
 /** Model Injection Pattern */
 export const CursoModel = new Elysia({ name: 'CursoModel' }).model({
   createCurso,
+  cursoHasMatriculas,
   notFound,
   successCurso,
   successCursoCreated,

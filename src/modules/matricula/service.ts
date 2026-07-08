@@ -1,6 +1,10 @@
 import { AppError } from '@/errors/AppError'
 import { ErrorCode } from '@/errors/error-codes'
 import { HttpStatusCode } from '@/errors/http-status-codes'
+import { CursoNotFoundError } from '@/modules/curso/errors'
+import { CursoRepository } from '@/modules/curso/repository'
+import { EstudanteNotFoundError } from '@/modules/estudante/errors'
+import { EstudanteRepository } from '@/modules/estudante/repository'
 
 import type { CreateMatriculaDTO, MatriculaResponseDTO, UpdateMatriculaDTO } from './dtos'
 
@@ -16,6 +20,7 @@ import { MatriculaRepository } from './repository'
 export abstract class MatriculaService {
   static async createMatricula(data: CreateMatriculaDTO): Promise<MatriculaResponseDTO> {
     try {
+      await this.validateForeignKeys(data.cursoId, data.estudanteId)
       await this.validateCodigoUniqueness(data.codigoMatricula)
       this.validatePorcentagem(data.integralizacaoPorcentagemDisciplinas)
 
@@ -40,12 +45,7 @@ export abstract class MatriculaService {
 
       return created
     } catch (error) {
-      if (
-        error instanceof MatriculaCodigoConflictError ||
-        error instanceof MatriculaCreationError
-      ) {
-        throw error
-      }
+      if (error instanceof AppError) throw error
       throw this.throwCreateError(error)
     }
   }
@@ -102,6 +102,7 @@ export abstract class MatriculaService {
         updateData.codigoMatricula = data.codigoMatricula.trim()
       }
       if (data.cursoId !== undefined) {
+        await this.validateCursoExists(data.cursoId)
         updateData.cursoId = data.cursoId
       }
       if (data.dataIngresso !== undefined) {
@@ -114,6 +115,7 @@ export abstract class MatriculaService {
         updateData.estagio = data.estagio
       }
       if (data.estudanteId !== undefined) {
+        await this.validateEstudanteExists(data.estudanteId)
         updateData.estudanteId = data.estudanteId
       }
       if (data.integralizacaoPorcentagemDisciplinas !== undefined) {
@@ -147,13 +149,7 @@ export abstract class MatriculaService {
 
       return updated
     } catch (error) {
-      if (
-        error instanceof MatriculaCodigoConflictError ||
-        error instanceof MatriculaNotFoundError
-      ) {
-        throw error
-      }
-      if (error instanceof MatriculaUpdateError) throw error
+      if (error instanceof AppError) throw error
       throw this.throwUpdateError(error)
     }
   }
@@ -175,6 +171,27 @@ export abstract class MatriculaService {
     if (existing && (!excludeId || existing.id !== excludeId)) {
       throw new MatriculaCodigoConflictError()
     }
+  }
+
+  private static async validateCursoExists(cursoId: string): Promise<void> {
+    const curso = await CursoRepository.findById(cursoId)
+
+    if (!curso) {
+      throw new CursoNotFoundError()
+    }
+  }
+
+  private static async validateEstudanteExists(estudanteId: string): Promise<void> {
+    const estudante = await EstudanteRepository.findById(estudanteId)
+
+    if (!estudante) {
+      throw new EstudanteNotFoundError()
+    }
+  }
+
+  private static async validateForeignKeys(cursoId: string, estudanteId: string): Promise<void> {
+    await this.validateCursoExists(cursoId)
+    await this.validateEstudanteExists(estudanteId)
   }
 
   private static validatePorcentagem(value?: null | string): void {

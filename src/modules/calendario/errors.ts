@@ -23,6 +23,13 @@ export class CalendarioNotFoundError extends AppError {
   }
 }
 
+export class CalendarioSemestreConflictError extends AppError {
+  constructor() {
+    super(ErrorCode.SEMESTRE_ALREADY_EXISTS, 'Semestre já cadastrado', HttpStatusCode.CONFLICT)
+    Object.setPrototypeOf(this, CalendarioSemestreConflictError.prototype)
+  }
+}
+
 export class CalendarioUpdateError extends AppError {
   constructor(message = 'Erro ao atualizar calendário') {
     super(ErrorCode.CALENDARIO_NOT_UPDATED, message, HttpStatusCode.INTERNAL_SERVER_ERROR)

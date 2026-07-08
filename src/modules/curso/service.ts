@@ -1,9 +1,14 @@
+import { AppError } from '@/errors/AppError'
+import { ErrorCode } from '@/errors/error-codes'
+import { HttpStatusCode } from '@/errors/http-status-codes'
+
 import type { CreateCursoDTO, CursoResponseDTO, UpdateCursoDTO } from './dtos'
 
 import { sanitizeString } from '../../validation/sanitize'
 import {
   CursoCreationError,
   CursoDeleteError,
+  CursoHasMatriculasError,
   CursoNotFoundError,
   CursoUpdateError,
 } from './errors'
@@ -12,6 +17,11 @@ import { CursoRepository } from './repository'
 export abstract class CursoService {
   static async createCurso(data: CreateCursoDTO): Promise<CursoResponseDTO> {
     try {
+      this.validatePrazos(
+        data.prazoIntegralizacaoSemestres,
+        data.prazoLimiteIntegralizacaoSemestres,
+      )
+
       const created = await CursoRepository.create({
         nome: sanitizeString(data.nome),
         prazoIntegralizacaoSemestres: data.prazoIntegralizacaoSemestres,
@@ -24,7 +34,7 @@ export abstract class CursoService {
 
       return created
     } catch (error) {
-      if (error instanceof CursoCreationError) throw error
+      if (error instanceof AppError) throw error
       throw this.throwCreateError(error)
     }
   }
@@ -34,6 +44,12 @@ export abstract class CursoService {
 
     if (!curso) {
       throw new CursoNotFoundError()
+    }
+
+    const matriculasCount = await CursoRepository.countMatriculas(id)
+
+    if (matriculasCount > 0) {
+      throw new CursoHasMatriculasError()
     }
 
     const deleted = await CursoRepository.delete(id)
@@ -71,6 +87,17 @@ export abstract class CursoService {
         updateData.nome = sanitizeString(data.nome)
       }
 
+      if (
+        data.prazoIntegralizacaoSemestres !== undefined ||
+        data.prazoLimiteIntegralizacaoSemestres !== undefined
+      ) {
+        this.validatePrazos(
+          data.prazoIntegralizacaoSemestres ?? currentCurso.prazoIntegralizacaoSemestres,
+          data.prazoLimiteIntegralizacaoSemestres ??
+            currentCurso.prazoLimiteIntegralizacaoSemestres,
+        )
+      }
+
       if (data.prazoIntegralizacaoSemestres !== undefined) {
         updateData.prazoIntegralizacaoSemestres = data.prazoIntegralizacaoSemestres
       }
@@ -93,10 +120,7 @@ export abstract class CursoService {
 
       return updated
     } catch (error) {
-      if (error instanceof CursoNotFoundError) {
-        throw error
-      }
-      if (error instanceof CursoUpdateError) throw error
+      if (error instanceof AppError) throw error
       throw this.throwUpdateError(error)
     }
   }
@@ -109,5 +133,21 @@ export abstract class CursoService {
   private static throwUpdateError(error: unknown): never {
     console.error('[CursoService] update error:', error)
     throw new CursoUpdateError()
+  }
+
+  private static validatePrazos(prazoIntegralizacao: number, prazoLimite: number): void {
+    if (prazoLimite <= prazoIntegralizacao) {
+      throw new AppError(
+        ErrorCode.VALIDATION_ERROR,
+        'Dados inválidos',
+        HttpStatusCode.BAD_REQUEST,
+        [
+          {
+            field: 'prazoLimiteIntegralizacaoSemestres',
+            message: 'Prazo limite deve ser maior que o prazo de integralização',
+          },
+        ],
+      )
+    }
   }
 }

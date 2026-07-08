@@ -1,3 +1,5 @@
+import { AppError } from '@/errors/AppError'
+
 import type {
   CreateEstudanteDTO,
   EstudanteComMatriculasDTO,
@@ -33,9 +35,7 @@ export abstract class EstudanteService {
 
       return created
     } catch (error) {
-      if (error instanceof EstudanteEmailConflictError || error instanceof EstudanteCreationError) {
-        throw error
-      }
+      if (error instanceof AppError) throw error
       throw this.throwCreateError(error)
     }
   }
@@ -115,10 +115,7 @@ export abstract class EstudanteService {
 
       return updated
     } catch (error) {
-      if (error instanceof EstudanteEmailConflictError || error instanceof EstudanteNotFoundError) {
-        throw error
-      }
-      if (error instanceof EstudanteUpdateError) throw error
+      if (error instanceof AppError) throw error
       throw this.throwUpdateError(error)
     }
   }

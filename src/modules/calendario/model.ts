@@ -100,6 +100,44 @@ const validationError = t.Object(
   },
 )
 
+const semestreConflictError = t.Object(
+  {
+    error: t.Object(
+      {
+        code: t.Literal('SEMESTRE_ALREADY_EXISTS', {
+          description: 'Código de erro indicando que o semestre já existe no sistema',
+          examples: ['SEMESTRE_ALREADY_EXISTS'],
+        }),
+        details: t.Null({ description: 'Sem detalhes adicionais para este tipo de erro' }),
+        message: t.Literal('Semestre já cadastrado', {
+          description: 'Mensagem descritiva do erro',
+          examples: ['Semestre já cadastrado'],
+        }),
+        statusCode: t.Literal(409, {
+          description: 'Status HTTP 409 Conflict',
+          examples: [409],
+        }),
+      },
+      { description: 'Objeto com informações do erro de conflito' },
+    ),
+    success: t.Literal(false, { description: 'Indica falha na requisição' }),
+  },
+  {
+    description: 'Erro 409 retornado quando o semestre já está cadastrado no sistema',
+    examples: [
+      {
+        error: {
+          code: 'SEMESTRE_ALREADY_EXISTS',
+          details: null,
+          message: 'Semestre já cadastrado',
+          statusCode: 409,
+        },
+        success: false,
+      },
+    ],
+  },
+)
+
 const updateCalendario = calendarioUpdateSchema
 
 const calendario = calendarioSelectSchema
@@ -195,6 +233,7 @@ const successCalendarios = t.Object(
 export const CalendarioModel = new Elysia({ name: 'CalendarioModel' }).model({
   createCalendario,
   notFound,
+  semestreConflictError,
   successCalendario,
   successCalendarioCreated,
   successCalendarios,

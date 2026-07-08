@@ -16,6 +16,17 @@ export class CursoDeleteError extends AppError {
   }
 }
 
+export class CursoHasMatriculasError extends AppError {
+  constructor() {
+    super(
+      ErrorCode.CURSO_HAS_MATRICULAS,
+      'Curso não pode ser deletado pois possui matrículas vinculadas',
+      HttpStatusCode.CONFLICT,
+    )
+    Object.setPrototypeOf(this, CursoHasMatriculasError.prototype)
+  }
+}
+
 export class CursoNotFoundError extends AppError {
   constructor() {
     super(ErrorCode.CURSO_NOT_FOUND, 'Curso não encontrado', HttpStatusCode.NOT_FOUND)

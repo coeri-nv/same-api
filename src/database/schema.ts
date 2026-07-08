@@ -82,7 +82,7 @@ export const calendario = pgTable('calendario', {
     .$defaultFn(() => uuidv7())
     .primaryKey(),
 
-  semestre: varchar('semestre', { length: 7 }).notNull(),
+  semestre: varchar('semestre', { length: 7 }).notNull().unique(),
 
   updatedAt: timestamp('updated_at', {
     mode: 'date',
