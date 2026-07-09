@@ -8,6 +8,7 @@ import {
   CursoCreationError,
   CursoDeleteError,
   CursoHasMatriculasError,
+  CursoNomeMatrizConflictError,
   CursoNotFoundError,
   CursoUpdateError,
 } from '../errors'
@@ -50,6 +51,22 @@ describe('CursoDeleteError', () => {
 
   it('deve ter mensagem padrão', () => {
     expect(new CursoDeleteError().message).toBe('Erro ao deletar curso')
+  })
+})
+
+describe('CursoNomeMatrizConflictError', () => {
+  it('deve ter code CURSO_NOME_MATRIZ_CONFLICT', () => {
+    expect(new CursoNomeMatrizConflictError().code).toBe(ErrorCode.CURSO_NOME_MATRIZ_CONFLICT)
+  })
+
+  it('deve ter status 409', () => {
+    expect(new CursoNomeMatrizConflictError().statusCode).toBe(HttpStatusCode.CONFLICT)
+  })
+
+  it('deve ter mensagem fixa', () => {
+    expect(new CursoNomeMatrizConflictError().message).toBe(
+      'Curso com este nome e matriz de vínculo já cadastrado',
+    )
   })
 })
 

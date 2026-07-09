@@ -19,9 +19,12 @@ import type { CreateMatriculaDTO, MatriculaResponseDTO, UpdateMatriculaDTO } fro
 import { MatriculaCreationError, MatriculaUpdateError } from '../errors'
 
 // Mock curso repository
-const mockCursoFindById = mock<(id: string) => Promise<null | { id: string; nome: string }>>(() =>
+const mockCursoFindById = mock<
+  (id: string) => Promise<null | { id: string; matrizVinculo: number; nome: string }>
+>(() =>
   Promise.resolve({
     id: '019d8373-96d0-7482-9838-a51b00466400',
+    matrizVinculo: 124,
     nome: 'Ciência da Computação',
   }),
 )

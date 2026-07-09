@@ -9,6 +9,7 @@ import {
   CursoCreationError,
   CursoDeleteError,
   CursoHasMatriculasError,
+  CursoNomeMatrizConflictError,
   CursoNotFoundError,
   CursoUpdateError,
 } from './errors'
@@ -20,6 +21,7 @@ export interface CursoRepoMethods {
   delete(id: string): Promise<boolean>
   findAll(): Promise<CursoResponseDTO[]>
   findById(id: string): Promise<CursoResponseDTO | null>
+  findByNomeAndMatrizVinculo(nome: string, matrizVinculo: number): Promise<CursoResponseDTO | null>
   update(id: string, data: UpdateCursoDTO): Promise<CursoResponseDTO | null>
 }
 
@@ -29,12 +31,21 @@ export abstract class CursoService {
     repo: CursoRepoMethods = CursoRepository,
   ): Promise<CursoResponseDTO> {
     try {
+      this.validateMatrizVinculo(data.matrizVinculo)
       this.validatePrazos(
         data.prazoIntegralizacaoSemestres,
         data.prazoLimiteIntegralizacaoSemestres,
       )
 
+      await this.validateNomeMatrizUniqueness(
+        sanitizeString(data.nome),
+        data.matrizVinculo,
+        undefined,
+        repo,
+      )
+
       const created = await repo.create({
+        matrizVinculo: data.matrizVinculo,
         nome: sanitizeString(data.nome),
         prazoIntegralizacaoSemestres: data.prazoIntegralizacaoSemestres,
         prazoLimiteIntegralizacaoSemestres: data.prazoLimiteIntegralizacaoSemestres,
@@ -100,10 +111,23 @@ export abstract class CursoService {
         throw new CursoNotFoundError()
       }
 
+      if (data.matrizVinculo !== undefined) {
+        this.validateMatrizVinculo(data.matrizVinculo)
+      }
+
       const updateData: Partial<UpdateCursoDTO> = {}
 
       if (data.nome !== undefined) {
         updateData.nome = sanitizeString(data.nome)
+      }
+
+      if (data.matrizVinculo !== undefined || data.nome !== undefined) {
+        await this.validateNomeMatrizUniqueness(
+          data.nome !== undefined ? sanitizeString(data.nome) : currentCurso.nome,
+          data.matrizVinculo ?? currentCurso.matrizVinculo,
+          id,
+          repo,
+        )
       }
 
       if (
@@ -115,6 +139,10 @@ export abstract class CursoService {
           data.prazoLimiteIntegralizacaoSemestres ??
             currentCurso.prazoLimiteIntegralizacaoSemestres,
         )
+      }
+
+      if (data.matrizVinculo !== undefined) {
+        updateData.matrizVinculo = data.matrizVinculo
       }
 
       if (data.prazoIntegralizacaoSemestres !== undefined) {
@@ -152,6 +180,35 @@ export abstract class CursoService {
   private static throwUpdateError(error: unknown): never {
     console.error('[CursoService] update error:', error)
     throw new CursoUpdateError()
+  }
+
+  private static validateMatrizVinculo(value: number): void {
+    if (!Number.isInteger(value) || value < 1) {
+      throw new AppError(
+        ErrorCode.VALIDATION_ERROR,
+        'Dados inválidos',
+        HttpStatusCode.BAD_REQUEST,
+        [
+          {
+            field: 'matrizVinculo',
+            message: 'Matriz de vínculo deve ser um número inteiro positivo',
+          },
+        ],
+      )
+    }
+  }
+
+  private static async validateNomeMatrizUniqueness(
+    nome: string,
+    matrizVinculo: number,
+    excludeId?: string,
+    repo: CursoRepoMethods = CursoRepository,
+  ): Promise<void> {
+    const existing = await repo.findByNomeAndMatrizVinculo(nome, matrizVinculo)
+
+    if (existing && (!excludeId || existing.id !== excludeId)) {
+      throw new CursoNomeMatrizConflictError()
+    }
   }
 
   private static validatePrazos(prazoIntegralizacao: number, prazoLimite: number): void {

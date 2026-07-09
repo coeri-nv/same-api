@@ -27,6 +27,17 @@ export class CursoHasMatriculasError extends AppError {
   }
 }
 
+export class CursoNomeMatrizConflictError extends AppError {
+  constructor() {
+    super(
+      ErrorCode.CURSO_NOME_MATRIZ_CONFLICT,
+      'Curso com este nome e matriz de vínculo já cadastrado',
+      HttpStatusCode.CONFLICT,
+    )
+    Object.setPrototypeOf(this, CursoNomeMatrizConflictError.prototype)
+  }
+}
+
 export class CursoNotFoundError extends AppError {
   constructor() {
     super(ErrorCode.CURSO_NOT_FOUND, 'Curso não encontrado', HttpStatusCode.NOT_FOUND)

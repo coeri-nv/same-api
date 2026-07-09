@@ -3,6 +3,7 @@ import {
   boolean,
   date,
   decimal,
+  integer,
   pgTable,
   smallint,
   timestamp,
@@ -40,31 +41,37 @@ export const estudante = pgTable('estudante', {
     .notNull(),
 })
 
-export const curso = pgTable('curso', {
-  createdAt: timestamp('created_at', {
-    mode: 'date',
-    withTimezone: true,
-  })
-    .defaultNow()
-    .notNull(),
+export const curso = pgTable(
+  'curso',
+  {
+    createdAt: timestamp('created_at', {
+      mode: 'date',
+      withTimezone: true,
+    })
+      .defaultNow()
+      .notNull(),
 
-  id: uuid('id')
-    .$defaultFn(() => uuidv7())
-    .primaryKey(),
+    id: uuid('id')
+      .$defaultFn(() => uuidv7())
+      .primaryKey(),
 
-  nome: varchar('nome', { length: 150 }).notNull(),
+    matrizVinculo: integer('matriz_vinculo').notNull(),
 
-  prazoIntegralizacaoSemestres: smallint('prazo_integralizacao_semestres').notNull(),
+    nome: varchar('nome', { length: 150 }).notNull(),
 
-  prazoLimiteIntegralizacaoSemestres: smallint('prazo_limite_integralizacao_semestres').notNull(),
+    prazoIntegralizacaoSemestres: smallint('prazo_integralizacao_semestres').notNull(),
 
-  updatedAt: timestamp('updated_at', {
-    mode: 'date',
-    withTimezone: true,
-  })
-    .defaultNow()
-    .notNull(),
-})
+    prazoLimiteIntegralizacaoSemestres: smallint('prazo_limite_integralizacao_semestres').notNull(),
+
+    updatedAt: timestamp('updated_at', {
+      mode: 'date',
+      withTimezone: true,
+    })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [uniqueIndex('curso_nome_matriz_idx').on(table.nome, table.matrizVinculo)],
+)
 
 export const calendario = pgTable('calendario', {
   createdAt: timestamp('created_at', {

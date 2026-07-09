@@ -84,6 +84,7 @@ describe('withMatriculas', () => {
         curso: {
           createdAt: '2026-01-15T10:30:00.000Z',
           id: '019d8373-96d0-7482-9838-bbb5cc62d1d0',
+          matrizVinculo: 124,
           nome: 'Ciência da Computação',
           prazoIntegralizacaoSemestres: 8,
           prazoLimiteIntegralizacaoSemestres: 12,

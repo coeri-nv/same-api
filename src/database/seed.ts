@@ -90,19 +90,12 @@ interface CalendarioSeed {
   semestre: string
 }
 
-// ---------------------------------------------------------------------------
-// Estudantes
-// ---------------------------------------------------------------------------
-
 interface CursoSeed {
+  matrizVinculo: number
   nome: string
   prazoIntegralizacaoSemestres: number
   prazoLimiteIntegralizacaoSemestres: number
 }
-
-// ---------------------------------------------------------------------------
-// Cursos
-// ---------------------------------------------------------------------------
 
 function generateCalendarios(): CalendarioSeed[] {
   const currentYear = new Date().getFullYear()
@@ -127,49 +120,77 @@ function generateCalendarios(): CalendarioSeed[] {
 function generateCursos(): CursoSeed[] {
   return [
     {
+      matrizVinculo: 12424,
       nome: 'Ciência da Computação',
       prazoIntegralizacaoSemestres: 8,
       prazoLimiteIntegralizacaoSemestres: 12,
     },
     {
+      matrizVinculo: 12424,
       nome: 'Engenharia de Software',
       prazoIntegralizacaoSemestres: 8,
       prazoLimiteIntegralizacaoSemestres: 12,
     },
     {
+      matrizVinculo: 12424,
       nome: 'Sistemas de Informação',
       prazoIntegralizacaoSemestres: 8,
       prazoLimiteIntegralizacaoSemestres: 12,
     },
     {
+      matrizVinculo: 12424,
       nome: 'Análise e Desenvolvimento de Sistemas',
       prazoIntegralizacaoSemestres: 4,
       prazoLimiteIntegralizacaoSemestres: 8,
     },
     {
+      matrizVinculo: 243,
       nome: 'Administração',
       prazoIntegralizacaoSemestres: 8,
       prazoLimiteIntegralizacaoSemestres: 12,
     },
-    { nome: 'Direito', prazoIntegralizacaoSemestres: 10, prazoLimiteIntegralizacaoSemestres: 14 },
     {
+      matrizVinculo: 243,
+      nome: 'Direito',
+      prazoIntegralizacaoSemestres: 10,
+      prazoLimiteIntegralizacaoSemestres: 14,
+    },
+    {
+      matrizVinculo: 243,
       nome: 'Psicologia',
       prazoIntegralizacaoSemestres: 10,
       prazoLimiteIntegralizacaoSemestres: 14,
     },
     {
+      matrizVinculo: 368,
       nome: 'Engenharia Civil',
       prazoIntegralizacaoSemestres: 10,
       prazoLimiteIntegralizacaoSemestres: 14,
     },
-    { nome: 'Pedagogia', prazoIntegralizacaoSemestres: 8, prazoLimiteIntegralizacaoSemestres: 12 },
-    { nome: 'Enfermagem', prazoIntegralizacaoSemestres: 8, prazoLimiteIntegralizacaoSemestres: 12 },
     {
+      matrizVinculo: 368,
+      nome: 'Pedagogia',
+      prazoIntegralizacaoSemestres: 8,
+      prazoLimiteIntegralizacaoSemestres: 12,
+    },
+    {
+      matrizVinculo: 368,
+      nome: 'Enfermagem',
+      prazoIntegralizacaoSemestres: 8,
+      prazoLimiteIntegralizacaoSemestres: 12,
+    },
+    {
+      matrizVinculo: 421,
       nome: 'Arquitetura e Urbanismo',
       prazoIntegralizacaoSemestres: 10,
       prazoLimiteIntegralizacaoSemestres: 14,
     },
-    { nome: 'Medicina', prazoIntegralizacaoSemestres: 12, prazoLimiteIntegralizacaoSemestres: 18 },
+    {
+      matrizVinculo: 589,
+      nome: 'Medicina',
+      prazoIntegralizacaoSemestres: 12,
+      prazoLimiteIntegralizacaoSemestres: 18,
+    },
   ]
 }
 

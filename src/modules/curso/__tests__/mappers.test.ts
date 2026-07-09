@@ -8,6 +8,7 @@ function makeRaw(overrides?: Partial<CursoPublicEntity>): CursoPublicEntity {
   return {
     createdAt: new Date('2026-01-15T10:30:00.000Z'),
     id: '019d8373-96d0-7482-9838-a51b00466400',
+    matrizVinculo: 124,
     nome: 'Ciência da Computação',
     prazoIntegralizacaoSemestres: 8,
     prazoLimiteIntegralizacaoSemestres: 12,
@@ -49,6 +50,11 @@ describe('toCursoResponse', () => {
     expect(result.prazoLimiteIntegralizacaoSemestres).toBe(14)
   })
 
+  it('deve preservar matrizVinculo', () => {
+    const result = toCursoResponse(makeRaw({ matrizVinculo: 5 }))
+    expect(result.matrizVinculo).toBe(5)
+  })
+
   it('não deve retornar campos extras do raw', () => {
     const raw = makeRaw() as Record<string, unknown>
     const result = toCursoResponse(raw as CursoPublicEntity)
@@ -56,6 +62,7 @@ describe('toCursoResponse', () => {
     expect(keys).toEqual([
       'createdAt',
       'id',
+      'matrizVinculo',
       'nome',
       'prazoIntegralizacaoSemestres',
       'prazoLimiteIntegralizacaoSemestres',

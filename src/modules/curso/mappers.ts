@@ -14,6 +14,7 @@ export type CursoSelectEntity = InferSelectModel<typeof cursoTable>
 export const CURSO_SELECT_PUBLIC_FIELDS = {
   createdAt: cursoTable.createdAt,
   id: cursoTable.id,
+  matrizVinculo: cursoTable.matrizVinculo,
   nome: cursoTable.nome,
   prazoIntegralizacaoSemestres: cursoTable.prazoIntegralizacaoSemestres,
   prazoLimiteIntegralizacaoSemestres: cursoTable.prazoLimiteIntegralizacaoSemestres,
@@ -24,6 +25,7 @@ export function toCursoResponse(raw: CursoPublicEntity): CursoResponseDTO {
   return {
     createdAt: raw.createdAt.toISOString(),
     id: raw.id,
+    matrizVinculo: raw.matrizVinculo,
     nome: raw.nome,
     prazoIntegralizacaoSemestres: raw.prazoIntegralizacaoSemestres,
     prazoLimiteIntegralizacaoSemestres: raw.prazoLimiteIntegralizacaoSemestres,

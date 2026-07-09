@@ -12,6 +12,7 @@ import { MatriculaService } from '../service'
 const CURSO_RESPONSE: CursoResponseDTO = {
   createdAt: '2026-01-01T00:00:00.000Z',
   id: '11111111-1111-4111-a111-111111111111',
+  matrizVinculo: 124,
   nome: 'Engenharia',
   prazoIntegralizacaoSemestres: 8,
   prazoLimiteIntegralizacaoSemestres: 12,

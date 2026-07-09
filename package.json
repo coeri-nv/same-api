@@ -21,7 +21,7 @@
     "format:check": "bunx prettier . --check",
     "clean": "bunx rimraf dist && bun -e \"console.log('\\x1b[32m✨ Limpeza concluída!\\x1b[0m')\"",
     "fix": "bun run format && bun run lint:fix && bun -e \"console.log('\\x1b[32mCódigo formatado e lint corrigido!\\x1b[0m')\"",
-    "check": "bun run check:ts && bun run lint:ci && bun run format:check && bun -e \"console.log('\\x1b[32mTodas as verificações passaram!\\x1b[0m')\"",
+    "check": "bun run check:ts && bun run lint:ci && bun run format:check && bun test && bun -e \"console.log('\\x1b[32mTodas as verificações passaram!\\x1b[0m')\"",
     "test": "bun test",
     "coverage": "bun test --coverage",
     "coverage:lcov": "bun test --coverage --coverage-reporter=lcov",

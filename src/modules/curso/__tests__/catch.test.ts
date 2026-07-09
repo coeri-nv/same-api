@@ -29,6 +29,7 @@ mock.module('@/modules/curso/repository', () => ({
     delete: () => false,
     findAll: () => [],
     findById: mockFindById,
+    findByNomeAndMatrizVinculo: () => null,
     update: mockUpdate,
   },
 }))
@@ -36,6 +37,7 @@ mock.module('@/modules/curso/repository', () => ({
 const { CursoService } = await import('../service')
 
 const VALID_DATA: CreateCursoDTO = {
+  matrizVinculo: 12424,
   nome: 'Engenharia de Software',
   prazoIntegralizacaoSemestres: 8,
   prazoLimiteIntegralizacaoSemestres: 12,
@@ -44,6 +46,7 @@ const VALID_DATA: CreateCursoDTO = {
 const VALID_CURSO: CursoResponseDTO = {
   createdAt: '2026-01-01T00:00:00.000Z',
   id: '019d8373-96d0-7482-9838-a51b00466400',
+  matrizVinculo: 124,
   nome: 'Engenharia de Software',
   prazoIntegralizacaoSemestres: 8,
   prazoLimiteIntegralizacaoSemestres: 12,

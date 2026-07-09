@@ -1,4 +1,4 @@
-import { count, eq } from 'drizzle-orm'
+import { and, count, eq } from 'drizzle-orm'
 
 import { db } from '@/database/client'
 import { curso as cursoTable, matricula as matriculaTable } from '@/database/schema'
@@ -47,6 +47,18 @@ export abstract class CursoRepository {
       .select(CURSO_SELECT_PUBLIC_FIELDS)
       .from(cursoTable)
       .where(eq(cursoTable.id, id))
+
+    return curso ? toCursoResponse(curso) : null
+  }
+
+  static async findByNomeAndMatrizVinculo(
+    nome: string,
+    matrizVinculo: number,
+  ): Promise<CursoResponseDTO | null> {
+    const [curso] = await db
+      .select(CURSO_SELECT_PUBLIC_FIELDS)
+      .from(cursoTable)
+      .where(and(eq(cursoTable.nome, nome), eq(cursoTable.matrizVinculo, matrizVinculo)))
 
     return curso ? toCursoResponse(curso) : null
   }

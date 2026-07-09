@@ -9,6 +9,7 @@ import { CursoService } from '../service'
 const R: CursoResponseDTO = {
   createdAt: '2026-01-01T00:00:00.000Z',
   id: '550e8400-e29b-41d4-a716-446655440000',
+  matrizVinculo: 124,
   nome: 'Engenharia de Software',
   prazoIntegralizacaoSemestres: 8,
   prazoLimiteIntegralizacaoSemestres: 12,
@@ -22,6 +23,7 @@ function mock(overrides: Record<string, unknown> = {}) {
     delete: async () => true,
     findAll: async () => [R],
     findById: async () => R,
+    findByNomeAndMatrizVinculo: async () => null,
     update: async () => R,
     ...overrides,
   }
@@ -32,6 +34,7 @@ describe('CursoService - DI com mock', () => {
     it('deve criar', async () => {
       const result = await CursoService.createCurso(
         {
+          matrizVinculo: 124,
           nome: 'Engenharia',
           prazoIntegralizacaoSemestres: 8,
           prazoLimiteIntegralizacaoSemestres: 12,
@@ -44,16 +47,50 @@ describe('CursoService - DI com mock', () => {
     it('deve rejeitar prazoLimite <= prazoIntegralizacao', async () => {
       await expect(
         CursoService.createCurso(
-          { nome: 'Curso', prazoIntegralizacaoSemestres: 8, prazoLimiteIntegralizacaoSemestres: 6 },
+          {
+            matrizVinculo: 124,
+            nome: 'Curso',
+            prazoIntegralizacaoSemestres: 8,
+            prazoLimiteIntegralizacaoSemestres: 6,
+          },
           mock(),
         ),
       ).rejects.toThrow('Dados inválidos')
+    })
+
+    it('deve rejeitar matrizVinculo inválido', async () => {
+      await expect(
+        CursoService.createCurso(
+          {
+            matrizVinculo: 0,
+            nome: 'Curso',
+            prazoIntegralizacaoSemestres: 8,
+            prazoLimiteIntegralizacaoSemestres: 12,
+          },
+          mock(),
+        ),
+      ).rejects.toThrow('Dados inválidos')
+    })
+
+    it('deve rejeitar nome e matriz duplicados', async () => {
+      await expect(
+        CursoService.createCurso(
+          {
+            matrizVinculo: 124,
+            nome: 'Engenharia',
+            prazoIntegralizacaoSemestres: 8,
+            prazoLimiteIntegralizacaoSemestres: 12,
+          },
+          mock({ findByNomeAndMatrizVinculo: async () => R }),
+        ),
+      ).rejects.toThrow('Curso com este nome e matriz de vínculo já cadastrado')
     })
 
     it('deve lançar erro se create retorna null', async () => {
       await expect(
         CursoService.createCurso(
           {
+            matrizVinculo: 124,
             nome: 'Curso',
             prazoIntegralizacaoSemestres: 8,
             prazoLimiteIntegralizacaoSemestres: 12,

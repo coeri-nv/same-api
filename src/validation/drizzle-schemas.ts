@@ -112,6 +112,10 @@ export const calendarioUpdateSchema = T.Omit(_calendarioUpdate, ['id', 'createdA
 
 export const cursoSelectSchema = createSelectSchema(cursoTable, {
   ...ID,
+  matrizVinculo: T.Integer({
+    description: 'Matriz de vínculo do curso',
+    examples: [1],
+  }),
   nome: T.String({ description: 'Nome completo do curso', examples: ['Ciência da Computação'] }),
   prazoIntegralizacaoSemestres: T.Integer({
     description: 'Prazo de integralização em semestres',
@@ -125,6 +129,11 @@ export const cursoSelectSchema = createSelectSchema(cursoTable, {
 })
 
 const _cursoInsert = createInsertSchema(cursoTable, {
+  matrizVinculo: T.Integer({
+    description: 'Matriz de vínculo do curso',
+    examples: [1],
+    minimum: 1,
+  }),
   nome: T.String({
     description: 'Nome completo do curso',
     examples: ['Ciência da Computação'],
@@ -148,6 +157,13 @@ const _cursoInsert = createInsertSchema(cursoTable, {
 export const cursoInsertSchema = T.Omit(_cursoInsert, ['id', 'createdAt', 'updatedAt'])
 
 const _cursoUpdate = createUpdateSchema(cursoTable, {
+  matrizVinculo: T.Optional(
+    T.Integer({
+      description: 'Nova matriz de vínculo',
+      examples: [2],
+      minimum: 1,
+    }),
+  ),
   nome: T.Optional(
     T.String({
       description: 'Novo nome do curso',
