@@ -1,3 +1,6 @@
+import type { CursoResponseDTO } from '@/modules/curso/dtos'
+import type { EstudanteResponseDTO } from '@/modules/estudante/dtos'
+
 import { AppError } from '@/errors/AppError'
 import { ErrorCode } from '@/errors/error-codes'
 import { HttpStatusCode } from '@/errors/http-status-codes'
@@ -17,14 +20,46 @@ import {
 } from './errors'
 import { MatriculaRepository } from './repository'
 
+export interface CursoRepoMethods {
+  findById(id: string): Promise<CursoResponseDTO | null>
+}
+
+export interface EstudanteRepoMethods {
+  findById(id: string): Promise<EstudanteResponseDTO | null>
+}
+
+export interface MatriculaRepoMethods {
+  create(data: CreateMatriculaDTO): Promise<MatriculaResponseDTO | null>
+  delete(id: string): Promise<boolean>
+  findAll(): Promise<MatriculaResponseDTO[]>
+  findByCodigo(codigo: string): Promise<MatriculaResponseDTO | null>
+  findById(id: string): Promise<MatriculaResponseDTO | null>
+  update(id: string, data: UpdateMatriculaDTO): Promise<MatriculaResponseDTO | null>
+}
+
+export interface MatriculaServiceRepos {
+  cursoRepo?: CursoRepoMethods
+  estudanteRepo?: EstudanteRepoMethods
+  matriculaRepo?: MatriculaRepoMethods
+}
+
 export abstract class MatriculaService {
-  static async createMatricula(data: CreateMatriculaDTO): Promise<MatriculaResponseDTO> {
+  static async createMatricula(
+    data: CreateMatriculaDTO,
+    repos: MatriculaServiceRepos = {},
+  ): Promise<MatriculaResponseDTO> {
+    const {
+      cursoRepo = CursoRepository,
+      estudanteRepo = EstudanteRepository,
+      matriculaRepo = MatriculaRepository,
+    } = repos
+
     try {
-      await this.validateForeignKeys(data.cursoId, data.estudanteId)
-      await this.validateCodigoUniqueness(data.codigoMatricula)
+      await this.validateForeignKeys(data.cursoId, data.estudanteId, cursoRepo, estudanteRepo)
+      await this.validateCodigoUniqueness(data.codigoMatricula, undefined, matriculaRepo)
       this.validatePorcentagem(data.integralizacaoPorcentagemDisciplinas)
 
-      const created = await MatriculaRepository.create({
+      const created = await matriculaRepo.create({
         atividadeComplementar: data.atividadeComplementar ?? false,
         codigoMatricula: data.codigoMatricula.trim(),
         cursoId: data.cursoId,
@@ -50,26 +85,34 @@ export abstract class MatriculaService {
     }
   }
 
-  static async deleteMatricula(id: string): Promise<void> {
-    const matricula = await MatriculaRepository.findById(id)
+  static async deleteMatricula(
+    id: string,
+    matriculaRepo: MatriculaRepoMethods = MatriculaRepository,
+  ): Promise<void> {
+    const matricula = await matriculaRepo.findById(id)
 
     if (!matricula) {
       throw new MatriculaNotFoundError()
     }
 
-    const deleted = await MatriculaRepository.delete(id)
+    const deleted = await matriculaRepo.delete(id)
 
     if (!deleted) {
       throw new MatriculaDeleteError('Falha ao deletar matrícula')
     }
   }
 
-  static async getAllMatriculas(): Promise<MatriculaResponseDTO[]> {
-    return await MatriculaRepository.findAll()
+  static async getAllMatriculas(
+    matriculaRepo: MatriculaRepoMethods = MatriculaRepository,
+  ): Promise<MatriculaResponseDTO[]> {
+    return await matriculaRepo.findAll()
   }
 
-  static async getMatriculaById(id: string): Promise<MatriculaResponseDTO> {
-    const matricula = await MatriculaRepository.findById(id)
+  static async getMatriculaById(
+    id: string,
+    matriculaRepo: MatriculaRepoMethods = MatriculaRepository,
+  ): Promise<MatriculaResponseDTO> {
+    const matricula = await matriculaRepo.findById(id)
 
     if (!matricula) {
       throw new MatriculaNotFoundError()
@@ -81,16 +124,23 @@ export abstract class MatriculaService {
   static async updateMatricula(
     id: string,
     data: UpdateMatriculaDTO,
+    repos: MatriculaServiceRepos = {},
   ): Promise<MatriculaResponseDTO> {
+    const {
+      cursoRepo = CursoRepository,
+      estudanteRepo = EstudanteRepository,
+      matriculaRepo = MatriculaRepository,
+    } = repos
+
     try {
-      const currentMatricula = await MatriculaRepository.findById(id)
+      const currentMatricula = await matriculaRepo.findById(id)
 
       if (!currentMatricula) {
         throw new MatriculaNotFoundError()
       }
 
       if (data.codigoMatricula !== undefined) {
-        await this.validateCodigoUniqueness(data.codigoMatricula, id)
+        await this.validateCodigoUniqueness(data.codigoMatricula, id, matriculaRepo)
       }
 
       const updateData: Partial<UpdateMatriculaDTO> = {}
@@ -102,7 +152,7 @@ export abstract class MatriculaService {
         updateData.codigoMatricula = data.codigoMatricula.trim()
       }
       if (data.cursoId !== undefined) {
-        await this.validateCursoExists(data.cursoId)
+        await this.validateCursoExists(data.cursoId, cursoRepo)
         updateData.cursoId = data.cursoId
       }
       if (data.dataIngresso !== undefined) {
@@ -115,7 +165,7 @@ export abstract class MatriculaService {
         updateData.estagio = data.estagio
       }
       if (data.estudanteId !== undefined) {
-        await this.validateEstudanteExists(data.estudanteId)
+        await this.validateEstudanteExists(data.estudanteId, estudanteRepo)
         updateData.estudanteId = data.estudanteId
       }
       if (data.integralizacaoPorcentagemDisciplinas !== undefined) {
@@ -141,7 +191,7 @@ export abstract class MatriculaService {
         return currentMatricula
       }
 
-      const updated = await MatriculaRepository.update(id, updateData as UpdateMatriculaDTO)
+      const updated = await matriculaRepo.update(id, updateData as UpdateMatriculaDTO)
 
       if (!updated) {
         throw new MatriculaUpdateError('Falha ao atualizar matrícula')
@@ -164,34 +214,49 @@ export abstract class MatriculaService {
     throw new MatriculaUpdateError()
   }
 
-  private static async validateCodigoUniqueness(codigo: string, excludeId?: string): Promise<void> {
+  private static async validateCodigoUniqueness(
+    codigo: string,
+    excludeId?: string,
+    matriculaRepo: MatriculaRepoMethods = MatriculaRepository,
+  ): Promise<void> {
     const normalized = codigo.trim()
-    const existing = await MatriculaRepository.findByCodigo(normalized)
+    const existing = await matriculaRepo.findByCodigo(normalized)
 
     if (existing && (!excludeId || existing.id !== excludeId)) {
       throw new MatriculaCodigoConflictError()
     }
   }
 
-  private static async validateCursoExists(cursoId: string): Promise<void> {
-    const curso = await CursoRepository.findById(cursoId)
+  private static async validateCursoExists(
+    cursoId: string,
+    cursoRepo: CursoRepoMethods = CursoRepository,
+  ): Promise<void> {
+    const curso = await cursoRepo.findById(cursoId)
 
     if (!curso) {
       throw new CursoNotFoundError()
     }
   }
 
-  private static async validateEstudanteExists(estudanteId: string): Promise<void> {
-    const estudante = await EstudanteRepository.findById(estudanteId)
+  private static async validateEstudanteExists(
+    estudanteId: string,
+    estudanteRepo: EstudanteRepoMethods = EstudanteRepository,
+  ): Promise<void> {
+    const estudante = await estudanteRepo.findById(estudanteId)
 
     if (!estudante) {
       throw new EstudanteNotFoundError()
     }
   }
 
-  private static async validateForeignKeys(cursoId: string, estudanteId: string): Promise<void> {
-    await this.validateCursoExists(cursoId)
-    await this.validateEstudanteExists(estudanteId)
+  private static async validateForeignKeys(
+    cursoId: string,
+    estudanteId: string,
+    cursoRepo: CursoRepoMethods = CursoRepository,
+    estudanteRepo: EstudanteRepoMethods = EstudanteRepository,
+  ): Promise<void> {
+    await this.validateCursoExists(cursoId, cursoRepo)
+    await this.validateEstudanteExists(estudanteId, estudanteRepo)
   }
 
   private static validatePorcentagem(value?: null | string): void {

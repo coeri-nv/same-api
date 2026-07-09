@@ -14,15 +14,27 @@ import {
 } from './errors'
 import { CursoRepository } from './repository'
 
+export interface CursoRepoMethods {
+  countMatriculas(cursoId: string): Promise<number>
+  create(data: CreateCursoDTO): Promise<CursoResponseDTO | null>
+  delete(id: string): Promise<boolean>
+  findAll(): Promise<CursoResponseDTO[]>
+  findById(id: string): Promise<CursoResponseDTO | null>
+  update(id: string, data: UpdateCursoDTO): Promise<CursoResponseDTO | null>
+}
+
 export abstract class CursoService {
-  static async createCurso(data: CreateCursoDTO): Promise<CursoResponseDTO> {
+  static async createCurso(
+    data: CreateCursoDTO,
+    repo: CursoRepoMethods = CursoRepository,
+  ): Promise<CursoResponseDTO> {
     try {
       this.validatePrazos(
         data.prazoIntegralizacaoSemestres,
         data.prazoLimiteIntegralizacaoSemestres,
       )
 
-      const created = await CursoRepository.create({
+      const created = await repo.create({
         nome: sanitizeString(data.nome),
         prazoIntegralizacaoSemestres: data.prazoIntegralizacaoSemestres,
         prazoLimiteIntegralizacaoSemestres: data.prazoLimiteIntegralizacaoSemestres,
@@ -39,32 +51,35 @@ export abstract class CursoService {
     }
   }
 
-  static async deleteCurso(id: string): Promise<void> {
-    const curso = await CursoRepository.findById(id)
+  static async deleteCurso(id: string, repo: CursoRepoMethods = CursoRepository): Promise<void> {
+    const curso = await repo.findById(id)
 
     if (!curso) {
       throw new CursoNotFoundError()
     }
 
-    const matriculasCount = await CursoRepository.countMatriculas(id)
+    const matriculasCount = await repo.countMatriculas(id)
 
     if (matriculasCount > 0) {
       throw new CursoHasMatriculasError()
     }
 
-    const deleted = await CursoRepository.delete(id)
+    const deleted = await repo.delete(id)
 
     if (!deleted) {
       throw new CursoDeleteError('Falha ao deletar curso')
     }
   }
 
-  static async getAllCursos(): Promise<CursoResponseDTO[]> {
-    return await CursoRepository.findAll()
+  static async getAllCursos(repo: CursoRepoMethods = CursoRepository): Promise<CursoResponseDTO[]> {
+    return await repo.findAll()
   }
 
-  static async getCursoById(id: string): Promise<CursoResponseDTO> {
-    const curso = await CursoRepository.findById(id)
+  static async getCursoById(
+    id: string,
+    repo: CursoRepoMethods = CursoRepository,
+  ): Promise<CursoResponseDTO> {
+    const curso = await repo.findById(id)
 
     if (!curso) {
       throw new CursoNotFoundError()
@@ -73,9 +88,13 @@ export abstract class CursoService {
     return curso
   }
 
-  static async updateCurso(id: string, data: UpdateCursoDTO): Promise<CursoResponseDTO> {
+  static async updateCurso(
+    id: string,
+    data: UpdateCursoDTO,
+    repo: CursoRepoMethods = CursoRepository,
+  ): Promise<CursoResponseDTO> {
     try {
-      const currentCurso = await CursoRepository.findById(id)
+      const currentCurso = await repo.findById(id)
 
       if (!currentCurso) {
         throw new CursoNotFoundError()
@@ -112,7 +131,7 @@ export abstract class CursoService {
         return currentCurso
       }
 
-      const updated = await CursoRepository.update(id, updateData as UpdateCursoDTO)
+      const updated = await repo.update(id, updateData as UpdateCursoDTO)
 
       if (!updated) {
         throw new CursoUpdateError('Falha ao atualizar curso')

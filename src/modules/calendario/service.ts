@@ -14,13 +14,25 @@ import {
 } from './errors'
 import { CalendarioRepository } from './repository'
 
+export interface CalendarioRepoMethods {
+  create(data: CreateCalendarioDTO): Promise<CalendarioResponseDTO | null>
+  delete(id: string): Promise<boolean>
+  findAll(): Promise<CalendarioResponseDTO[]>
+  findById(id: string): Promise<CalendarioResponseDTO | null>
+  findBySemestre(semestre: string): Promise<CalendarioResponseDTO | null>
+  update(id: string, data: UpdateCalendarioDTO): Promise<CalendarioResponseDTO | null>
+}
+
 export abstract class CalendarioService {
-  static async createCalendario(data: CreateCalendarioDTO): Promise<CalendarioResponseDTO> {
+  static async createCalendario(
+    data: CreateCalendarioDTO,
+    repo: CalendarioRepoMethods = CalendarioRepository,
+  ): Promise<CalendarioResponseDTO> {
     try {
       this.validateDateRange(data.dataInicio, data.dataFim)
-      await this.validateSemestreUniqueness(data.semestre)
+      await this.validateSemestreUniqueness(data.semestre, undefined, repo)
 
-      const created = await CalendarioRepository.create({
+      const created = await repo.create({
         dataFim: data.dataFim,
         dataInicio: data.dataInicio,
         semestre: sanitizeString(data.semestre),
@@ -37,26 +49,34 @@ export abstract class CalendarioService {
     }
   }
 
-  static async deleteCalendario(id: string): Promise<void> {
-    const calendario = await CalendarioRepository.findById(id)
+  static async deleteCalendario(
+    id: string,
+    repo: CalendarioRepoMethods = CalendarioRepository,
+  ): Promise<void> {
+    const calendario = await repo.findById(id)
 
     if (!calendario) {
       throw new CalendarioNotFoundError()
     }
 
-    const deleted = await CalendarioRepository.delete(id)
+    const deleted = await repo.delete(id)
 
     if (!deleted) {
       throw new CalendarioDeleteError('Falha ao deletar calendário')
     }
   }
 
-  static async getAllCalendarios(): Promise<CalendarioResponseDTO[]> {
-    return await CalendarioRepository.findAll()
+  static async getAllCalendarios(
+    repo: CalendarioRepoMethods = CalendarioRepository,
+  ): Promise<CalendarioResponseDTO[]> {
+    return await repo.findAll()
   }
 
-  static async getCalendarioById(id: string): Promise<CalendarioResponseDTO> {
-    const calendario = await CalendarioRepository.findById(id)
+  static async getCalendarioById(
+    id: string,
+    repo: CalendarioRepoMethods = CalendarioRepository,
+  ): Promise<CalendarioResponseDTO> {
+    const calendario = await repo.findById(id)
 
     if (!calendario) {
       throw new CalendarioNotFoundError()
@@ -68,9 +88,10 @@ export abstract class CalendarioService {
   static async updateCalendario(
     id: string,
     data: UpdateCalendarioDTO,
+    repo: CalendarioRepoMethods = CalendarioRepository,
   ): Promise<CalendarioResponseDTO> {
     try {
-      const currentCalendario = await CalendarioRepository.findById(id)
+      const currentCalendario = await repo.findById(id)
 
       if (!currentCalendario) {
         throw new CalendarioNotFoundError()
@@ -79,7 +100,7 @@ export abstract class CalendarioService {
       const updateData: Partial<UpdateCalendarioDTO> = {}
 
       if (data.semestre !== undefined) {
-        await this.validateSemestreUniqueness(data.semestre, id)
+        await this.validateSemestreUniqueness(data.semestre, id, repo)
         updateData.semestre = sanitizeString(data.semestre)
       }
 
@@ -104,7 +125,7 @@ export abstract class CalendarioService {
         return currentCalendario
       }
 
-      const updated = await CalendarioRepository.update(id, updateData as UpdateCalendarioDTO)
+      const updated = await repo.update(id, updateData as UpdateCalendarioDTO)
 
       if (!updated) {
         throw new CalendarioUpdateError('Falha ao atualizar calendário')
@@ -167,9 +188,10 @@ export abstract class CalendarioService {
   private static async validateSemestreUniqueness(
     semestre: string,
     excludeId?: string,
+    repo: CalendarioRepoMethods = CalendarioRepository,
   ): Promise<void> {
     const semestreNormalized = sanitizeString(semestre)
-    const existing = await CalendarioRepository.findBySemestre(semestreNormalized)
+    const existing = await repo.findBySemestre(semestreNormalized)
 
     if (existing && (!excludeId || existing.id !== excludeId)) {
       throw new CalendarioSemestreConflictError()

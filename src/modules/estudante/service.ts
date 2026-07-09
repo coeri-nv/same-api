@@ -17,12 +17,24 @@ import {
 } from './errors'
 import { EstudanteRepository } from './repository'
 
-export abstract class EstudanteService {
-  static async createEstudante(data: CreateEstudanteDTO): Promise<EstudanteResponseDTO> {
-    try {
-      await this.validateEmailUniqueness(data.email)
+export interface EstudanteRepoMethods {
+  create(data: CreateEstudanteDTO): Promise<EstudanteResponseDTO | null>
+  delete(id: string): Promise<boolean>
+  findAll(): Promise<EstudanteComMatriculasDTO[]>
+  findByEmail(email: string): Promise<EstudanteResponseDTO | null>
+  findById(id: string): Promise<EstudanteComMatriculasDTO | null>
+  update(id: string, data: UpdateEstudanteDTO): Promise<EstudanteResponseDTO | null>
+}
 
-      const created = await EstudanteRepository.create({
+export abstract class EstudanteService {
+  static async createEstudante(
+    data: CreateEstudanteDTO,
+    repo: EstudanteRepoMethods = EstudanteRepository,
+  ): Promise<EstudanteResponseDTO> {
+    try {
+      await this.validateEmailUniqueness(data.email, undefined, repo)
+
+      const created = await repo.create({
         celular: data.celular ? sanitizeString(data.celular) : null,
         email: data.email.toLowerCase().trim(),
         nome: sanitizeString(data.nome),
@@ -40,26 +52,34 @@ export abstract class EstudanteService {
     }
   }
 
-  static async deleteEstudante(id: string): Promise<void> {
-    const estudante = await EstudanteRepository.findById(id)
+  static async deleteEstudante(
+    id: string,
+    repo: EstudanteRepoMethods = EstudanteRepository,
+  ): Promise<void> {
+    const estudante = await repo.findById(id)
 
     if (!estudante) {
       throw new EstudanteNotFoundError()
     }
 
-    const deleted = await EstudanteRepository.delete(id)
+    const deleted = await repo.delete(id)
 
     if (!deleted) {
       throw new EstudanteDeleteError('Falha ao deletar estudante')
     }
   }
 
-  static async getAllEstudantes(): Promise<EstudanteComMatriculasDTO[]> {
-    return await EstudanteRepository.findAll()
+  static async getAllEstudantes(
+    repo: EstudanteRepoMethods = EstudanteRepository,
+  ): Promise<EstudanteComMatriculasDTO[]> {
+    return await repo.findAll()
   }
 
-  static async getEstudanteById(id: string): Promise<EstudanteComMatriculasDTO> {
-    const estudante = await EstudanteRepository.findById(id)
+  static async getEstudanteById(
+    id: string,
+    repo: EstudanteRepoMethods = EstudanteRepository,
+  ): Promise<EstudanteComMatriculasDTO> {
+    const estudante = await repo.findById(id)
 
     if (!estudante) {
       throw new EstudanteNotFoundError()
@@ -71,16 +91,17 @@ export abstract class EstudanteService {
   static async updateEstudante(
     id: string,
     data: UpdateEstudanteDTO,
+    repo: EstudanteRepoMethods = EstudanteRepository,
   ): Promise<EstudanteResponseDTO> {
     try {
-      const currentEstudante = await EstudanteRepository.findById(id)
+      const currentEstudante = await repo.findById(id)
 
       if (!currentEstudante) {
         throw new EstudanteNotFoundError()
       }
 
       if (data.email !== undefined) {
-        await this.validateEmailUniqueness(data.email, id)
+        await this.validateEmailUniqueness(data.email, id, repo)
       }
 
       const updateData: Partial<UpdateEstudanteDTO> = {}
@@ -107,7 +128,7 @@ export abstract class EstudanteService {
         return currentEstudante
       }
 
-      const updated = await EstudanteRepository.update(id, updateData as UpdateEstudanteDTO)
+      const updated = await repo.update(id, updateData as UpdateEstudanteDTO)
 
       if (!updated) {
         throw new EstudanteUpdateError('Falha ao atualizar estudante')
@@ -130,9 +151,13 @@ export abstract class EstudanteService {
     throw new EstudanteUpdateError()
   }
 
-  private static async validateEmailUniqueness(email: string, excludeId?: string): Promise<void> {
+  private static async validateEmailUniqueness(
+    email: string,
+    excludeId?: string,
+    repo: EstudanteRepoMethods = EstudanteRepository,
+  ): Promise<void> {
     const emailNormalized = email.toLowerCase().trim()
-    const existing = await EstudanteRepository.findByEmail(emailNormalized)
+    const existing = await repo.findByEmail(emailNormalized)
 
     if (existing && (!excludeId || existing.id !== excludeId)) {
       throw new EstudanteEmailConflictError()

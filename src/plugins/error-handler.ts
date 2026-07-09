@@ -17,7 +17,8 @@ export interface ErrorResponse {
   success: false
 }
 
-export function setupErrorHandler(app: Elysia) {
+export function setupErrorHandler(app: Elysia, extractFn?: typeof extractValidationErrors) {
+  const extract = extractFn ?? extractValidationErrors
   return app.onError(({ code, error, set }) => {
     if (code === 'PARSE') {
       set.status = HttpStatusCode.BAD_REQUEST
@@ -52,7 +53,7 @@ export function setupErrorHandler(app: Elysia) {
     }
 
     if (code === 'VALIDATION') {
-      const validationErrors = extractValidationErrors(error)
+      const validationErrors = extract(error)
 
       set.status = HttpStatusCode.BAD_REQUEST
 
