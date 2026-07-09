@@ -139,6 +139,46 @@ const cursoHasMatriculas = t.Object(
   },
 )
 
+const nomeMatrizConflictError = t.Object(
+  {
+    error: t.Object(
+      {
+        code: t.Literal('CURSO_NOME_MATRIZ_CONFLICT', {
+          description:
+            'Código de erro indicando que já existe um curso com este nome e matriz de vínculo',
+          examples: ['CURSO_NOME_MATRIZ_CONFLICT'],
+        }),
+        details: t.Null({ description: 'Sem detalhes adicionais para este tipo de erro' }),
+        message: t.Literal('Curso com este nome e matriz de vínculo já cadastrado', {
+          description: 'Mensagem descritiva do erro',
+          examples: ['Curso com este nome e matriz de vínculo já cadastrado'],
+        }),
+        statusCode: t.Literal(409, {
+          description: 'Status HTTP 409 Conflict',
+          examples: [409],
+        }),
+      },
+      { description: 'Objeto com informações do erro de conflito' },
+    ),
+    success: t.Literal(false, { description: 'Indica falha na requisição' }),
+  },
+  {
+    description:
+      'Erro 409 retornado quando já existe um curso cadastrado com o mesmo nome e matriz de vínculo',
+    examples: [
+      {
+        error: {
+          code: 'CURSO_NOME_MATRIZ_CONFLICT',
+          details: null,
+          message: 'Curso com este nome e matriz de vínculo já cadastrado',
+          statusCode: 409,
+        },
+        success: false,
+      },
+    ],
+  },
+)
+
 const updateCurso = cursoUpdateSchema
 
 const curso = cursoSelectSchema
@@ -234,6 +274,7 @@ const successCursos = t.Object(
 export const CursoModel = new Elysia({ name: 'CursoModel' }).model({
   createCurso,
   cursoHasMatriculas,
+  nomeMatrizConflictError,
   notFound,
   successCurso,
   successCursoCreated,

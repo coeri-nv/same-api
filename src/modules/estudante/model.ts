@@ -353,6 +353,32 @@ const successEstudanteCreated = t.Object(
   },
 )
 
+const successEstudanteUpdated = t.Object(
+  {
+    data: estudanteSelectSchema,
+    message: t.String({ description: 'Mensagem de sucesso da atualização' }),
+    success: t.Literal(true),
+  },
+  {
+    description: 'Estudante atualizado com sucesso',
+    examples: [
+      {
+        data: {
+          celular: '(11) 99999-8888',
+          createdAt: '2026-04-12T20:48:03.857Z',
+          email: 'joao.silva@example.com',
+          id: '019d8373-96d0-7482-9838-a51b00466400',
+          nome: 'João Silva',
+          nomeSocial: null,
+          updatedAt: '2026-04-12T21:00:00.000Z',
+        },
+        message: 'Estudante atualizado com sucesso.',
+        success: true,
+      },
+    ],
+  },
+)
+
 const successEstudantes = t.Object(
   {
     data: t.Array(estudanteComMatriculas),
@@ -393,6 +419,7 @@ export const EstudanteModel = new Elysia({ name: 'EstudanteModel' }).model({
   successEstudante,
   successEstudanteCreated,
   successEstudantes,
+  successEstudanteUpdated,
   updateEstudante,
   validationError,
 })

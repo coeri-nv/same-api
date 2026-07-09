@@ -113,7 +113,7 @@ export const estudanteRoutes = new Elysia({
         }),
       }),
       response: {
-        200: 'successEstudanteCreated',
+        200: 'successEstudanteUpdated',
         400: 'validationError',
         404: 'notFound',
         409: 'emailConflictError',
