@@ -279,7 +279,7 @@ export const estudanteUpdateSchema = T.Omit(_estudanteUpdate, ['id', 'createdAt'
 export const matriculaSelectSchema = createSelectSchema(matriculaTable, {
   ...ID,
   atividadeComplementar: T.Boolean({
-    description: 'Indica se realiza atividade complementar',
+    description: 'Indica se o estudante já concluiu a atividade complementar',
     examples: [false],
   }),
   codigoMatricula: T.String({
@@ -299,15 +299,18 @@ export const matriculaSelectSchema = createSelectSchema(matriculaTable, {
     T.String({ description: 'Data provável de conclusão (YYYY-MM-DD)', examples: ['2030-12-31'] }),
     T.Null(),
   ]),
-  estagio: T.Boolean({ description: 'Indica se realiza estágio', examples: [false] }),
+  estagio: T.Boolean({
+    description: 'Indica se o estudante já concluiu o estágio',
+    examples: [false],
+  }),
   estudanteId: T.String({
     description: 'ID do estudante',
     examples: ['019d8373-96d0-7482-9838-a51b00466400'],
     format: 'uuid',
   }),
-  integralizacaoPorcentagemDisciplinas: T.String({
+  integralizacaoPorcentagemDisciplinas: T.Number({
     description: 'Porcentagem de integralização das disciplinas',
-    examples: ['45.50'],
+    examples: [45.5],
   }),
   periodoAtual: T.Integer({ description: 'Período/semestre atual', examples: [1] }),
   periodoEntrada: T.String({
@@ -315,7 +318,7 @@ export const matriculaSelectSchema = createSelectSchema(matriculaTable, {
     examples: ['2026/1'],
   }),
   situacao: T.String({ description: 'Situação atual da matrícula', examples: ['Em curso'] }),
-  tcc: T.Boolean({ description: 'Indica se está matriculado em TCC', examples: [false] }),
+  tcc: T.Boolean({ description: 'Indica se o estudante já concluiu o TCC', examples: [false] }),
   ultimaModificacaoStatus: T.String({
     description: 'Data da última modificação de status (ISO 8601)',
     examples: ['2026-04-11T10:30:00.000Z'],
@@ -326,7 +329,10 @@ export const matriculaSelectSchema = createSelectSchema(matriculaTable, {
 
 const _matriculaInsert = createInsertSchema(matriculaTable, {
   atividadeComplementar: T.Optional(
-    T.Boolean({ description: 'Indica se realiza atividade complementar', examples: [false] }),
+    T.Boolean({
+      description: 'Indica se o estudante já concluiu a atividade complementar',
+      examples: [false],
+    }),
   ),
   codigoMatricula: T.String({
     description: 'Código único da matrícula',
@@ -354,17 +360,20 @@ const _matriculaInsert = createInsertSchema(matriculaTable, {
       T.Null(),
     ]),
   ),
-  estagio: T.Optional(T.Boolean({ description: 'Indica se realiza estágio', examples: [false] })),
+  estagio: T.Optional(
+    T.Boolean({ description: 'Indica se o estudante já concluiu o estágio', examples: [false] }),
+  ),
   estudanteId: T.String({
     description: 'ID do estudante (UUID)',
     examples: ['019d8373-96d0-7482-9838-a51b00466400'],
     format: 'uuid',
   }),
   integralizacaoPorcentagemDisciplinas: T.Optional(
-    T.String({
-      description: 'Porcentagem de integralização (0.00 a 100.00)',
-      examples: ['0.00'],
-      pattern: '^(?:100\\.00|[0-9]{1,2}\\.[0-9]{2})$',
+    T.Number({
+      description: 'Porcentagem de integralização (0 a 100)',
+      examples: [0.0],
+      maximum: 100,
+      minimum: 0,
     }),
   ),
   periodoAtual: T.Integer({
@@ -387,7 +396,7 @@ const _matriculaInsert = createInsertSchema(matriculaTable, {
     }),
   ),
   tcc: T.Optional(
-    T.Boolean({ description: 'Indica se está matriculado em TCC', examples: [false] }),
+    T.Boolean({ description: 'Indica se o estudante já concluiu o TCC', examples: [false] }),
   ),
 })
 
@@ -400,7 +409,10 @@ export const matriculaInsertSchema = T.Omit(_matriculaInsert, [
 
 const _matriculaUpdate = createUpdateSchema(matriculaTable, {
   atividadeComplementar: T.Optional(
-    T.Boolean({ description: 'Indica se realiza atividade complementar', examples: [true] }),
+    T.Boolean({
+      description: 'Indica se o estudante já concluiu a atividade complementar',
+      examples: [true],
+    }),
   ),
   codigoMatricula: T.Optional(
     T.String({
@@ -434,7 +446,9 @@ const _matriculaUpdate = createUpdateSchema(matriculaTable, {
       T.Null(),
     ]),
   ),
-  estagio: T.Optional(T.Boolean({ description: 'Indica se realiza estágio', examples: [true] })),
+  estagio: T.Optional(
+    T.Boolean({ description: 'Indica se o estudante já concluiu o estágio', examples: [true] }),
+  ),
   estudanteId: T.Optional(
     T.String({
       description: 'Novo ID do estudante',
@@ -443,10 +457,11 @@ const _matriculaUpdate = createUpdateSchema(matriculaTable, {
     }),
   ),
   integralizacaoPorcentagemDisciplinas: T.Optional(
-    T.String({
-      description: 'Nova porcentagem de integralização (0.00 a 100.00)',
-      examples: ['45.50'],
-      pattern: '^(?:100\\.00|[0-9]{1,2}\\.[0-9]{2})$',
+    T.Number({
+      description: 'Nova porcentagem de integralização (0 a 100)',
+      examples: [45.5],
+      maximum: 100,
+      minimum: 0,
     }),
   ),
   periodoAtual: T.Optional(
@@ -469,7 +484,7 @@ const _matriculaUpdate = createUpdateSchema(matriculaTable, {
     T.String({ description: 'Nova situação da matrícula', examples: ['Trancado'], maxLength: 50 }),
   ),
   tcc: T.Optional(
-    T.Boolean({ description: 'Indica se está matriculado em TCC', examples: [true] }),
+    T.Boolean({ description: 'Indica se o estudante já concluiu o TCC', examples: [true] }),
   ),
 })
 

@@ -67,7 +67,7 @@ export abstract class MatriculaService {
         dataProvavelConclusao: data.dataProvavelConclusao ?? null,
         estagio: data.estagio ?? false,
         estudanteId: data.estudanteId,
-        integralizacaoPorcentagemDisciplinas: data.integralizacaoPorcentagemDisciplinas ?? '0.00',
+        integralizacaoPorcentagemDisciplinas: data.integralizacaoPorcentagemDisciplinas ?? 0.0,
         periodoAtual: data.periodoAtual,
         periodoEntrada: data.periodoEntrada.trim(),
         situacao: data.situacao ?? 'Em curso',
@@ -259,12 +259,10 @@ export abstract class MatriculaService {
     await this.validateEstudanteExists(estudanteId, estudanteRepo)
   }
 
-  private static validatePorcentagem(value?: null | string): void {
+  private static validatePorcentagem(value?: null | number): void {
     if (value === undefined || value === null) return
 
-    const numero = Number.parseFloat(value)
-
-    if (Number.isNaN(numero)) {
+    if (Number.isNaN(value)) {
       throw new AppError(
         ErrorCode.VALIDATION_ERROR,
         'Porcentagem de integralização deve ser um número válido',
@@ -273,10 +271,10 @@ export abstract class MatriculaService {
       )
     }
 
-    if (numero < 0 || numero > 100) {
+    if (value < 0 || value > 100) {
       throw new AppError(
         ErrorCode.VALIDATION_ERROR,
-        'Porcentagem de integralização deve estar entre 0.00 e 100.00',
+        'Porcentagem de integralização deve estar entre 0 e 100',
         HttpStatusCode.BAD_REQUEST,
         null,
       )

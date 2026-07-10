@@ -1,3 +1,4 @@
+import { Type } from '@sinclair/typebox'
 import { Elysia, t } from 'elysia'
 
 import {
@@ -163,11 +164,11 @@ const cursoResumido = t.Object(
       description: 'Nome completo do curso',
       examples: ['Ciência da Computação'],
     }),
-    prazoIntegralizacaoSemestres: t.Integer({
+    prazoIntegralizacaoSemestres: Type.Integer({
       description: 'Prazo de integralização curricular em semestres',
       examples: [8],
     }),
-    prazoLimiteIntegralizacaoSemestres: t.Integer({
+    prazoLimiteIntegralizacaoSemestres: Type.Integer({
       description: 'Prazo limite de integralização em semestres',
       examples: [12],
     }),
@@ -183,8 +184,8 @@ const cursoResumido = t.Object(
 // Matricula simplificada para incluir dentro do estudante
 const matriculaResumida = t.Object(
   {
-    atividadeComplementar: t.Boolean({
-      description: 'Indica se o estudante realiza atividade complementar',
+    atividadeComplementar: Type.Boolean({
+      description: 'Indica se o estudante já concluiu a atividade complementar',
       examples: [false],
     }),
     codigoMatricula: t.String({
@@ -212,8 +213,8 @@ const matriculaResumida = t.Object(
         examples: ['2030-12-31'],
       }),
     ),
-    estagio: t.Boolean({
-      description: 'Indica se o estudante realiza estágio',
+    estagio: Type.Boolean({
+      description: 'Indica se o estudante já concluiu o estágio',
       examples: [false],
     }),
     estudanteId: t.String({
@@ -226,11 +227,11 @@ const matriculaResumida = t.Object(
       examples: ['019d8373-96d0-7482-9838-a51b00466400'],
       format: 'uuid',
     }),
-    integralizacaoPorcentagemDisciplinas: t.String({
+    integralizacaoPorcentagemDisciplinas: Type.Number({
       description: 'Porcentagem de integralização das disciplinas',
-      examples: ['45.50'],
+      examples: [45.5],
     }),
-    periodoAtual: t.Integer({
+    periodoAtual: Type.Integer({
       description: 'Período/semestre atual',
       examples: [1],
     }),
@@ -242,8 +243,8 @@ const matriculaResumida = t.Object(
       description: 'Situação atual da matrícula',
       examples: ['Em curso'],
     }),
-    tcc: t.Boolean({
-      description: 'Indica se o estudante está matriculado em TCC',
+    tcc: Type.Boolean({
+      description: 'Indica se o estudante já concluiu o TCC',
       examples: [false],
     }),
     ultimaModificacaoStatus: t.String({
@@ -307,7 +308,7 @@ const successEstudante = t.Object(
               estagio: false,
               estudanteId: '019d8373-96d0-7482-9838-a51b00466400',
               id: '019d8373-96d0-7482-9838-a51b00466400',
-              integralizacaoPorcentagemDisciplinas: '0.00',
+              integralizacaoPorcentagemDisciplinas: 0.0,
               periodoAtual: 1,
               periodoEntrada: '2026.1',
               situacao: 'Em curso',
@@ -384,7 +385,7 @@ const successEstudantes = t.Object(
     data: t.Array(estudanteComMatriculas),
     message: t.String({ description: 'Mensagem de sucesso descritiva' }),
     success: t.Literal(true),
-    total: t.Integer({ description: 'Quantidade total de registros', examples: [1] }),
+    total: Type.Integer({ description: 'Quantidade total de registros', examples: [1] }),
   },
   {
     description: 'Resposta de sucesso com lista de estudantes e suas matrículas',

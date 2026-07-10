@@ -39,7 +39,7 @@ const R: MatriculaResponseDTO = {
   estagio: false,
   estudanteId: ESTUDANTE_RESPONSE.id,
   id: '33333333-3333-4333-a333-333333333333',
-  integralizacaoPorcentagemDisciplinas: '15.00',
+  integralizacaoPorcentagemDisciplinas: 15.0,
   periodoAtual: 2,
   periodoEntrada: '2025/1',
   situacao: 'Em curso',

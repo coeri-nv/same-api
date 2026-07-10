@@ -1,3 +1,4 @@
+import { Type } from '@sinclair/typebox'
 import { Elysia, t } from 'elysia'
 
 import {
@@ -197,7 +198,7 @@ const successCalendarios = t.Object(
     data: t.Array(calendario),
     message: t.String({ description: 'Mensagem de sucesso descritiva' }),
     success: t.Literal(true),
-    total: t.Integer({ description: 'Quantidade total de registros', examples: [2] }),
+    total: Type.Integer({ description: 'Quantidade total de registros', examples: [2] }),
   },
   {
     description: 'Resposta de sucesso com lista de calendários',

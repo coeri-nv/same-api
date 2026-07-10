@@ -1,3 +1,4 @@
+import { Type } from '@sinclair/typebox'
 import { Elysia, t } from 'elysia'
 
 import {
@@ -162,7 +163,7 @@ const successMatricula = t.Object(
           estagio: false,
           estudanteId: '019d8373-96d0-7482-9838-a51b00466400',
           id: '019d8373-96d0-7482-9838-a51b00466400',
-          integralizacaoPorcentagemDisciplinas: '0.00',
+          integralizacaoPorcentagemDisciplinas: 0.0,
           periodoAtual: 1,
           periodoEntrada: '2026/1',
           situacao: 'Em curso',
@@ -197,7 +198,7 @@ const successMatriculaCreated = t.Object(
           estagio: false,
           estudanteId: '019d840d-29f7-7069-bcb2-e621931e79ba',
           id: '019d840d-29f7-7069-bcb2-e621931e79ba',
-          integralizacaoPorcentagemDisciplinas: '0.00',
+          integralizacaoPorcentagemDisciplinas: 0.0,
           periodoAtual: 1,
           periodoEntrada: '2026/1',
           situacao: 'Em curso',
@@ -217,7 +218,7 @@ const successMatriculas = t.Object(
     data: t.Array(matricula),
     message: t.String({ description: 'Mensagem de sucesso descritiva' }),
     success: t.Literal(true),
-    total: t.Integer({ description: 'Quantidade total de registros', examples: [1] }),
+    total: Type.Integer({ description: 'Quantidade total de registros', examples: [1] }),
   },
   {
     description: 'Resposta de sucesso com lista de matrículas',
@@ -234,7 +235,7 @@ const successMatriculas = t.Object(
             estagio: false,
             estudanteId: '019d8373-96d0-7482-9838-a51b00466400',
             id: '019d8373-96d0-7482-9838-a51b00466400',
-            integralizacaoPorcentagemDisciplinas: '0.00',
+            integralizacaoPorcentagemDisciplinas: 0.0,
             periodoAtual: 1,
             periodoEntrada: '2026/1',
             situacao: 'Em curso',

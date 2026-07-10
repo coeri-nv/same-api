@@ -23,7 +23,7 @@ export type MatriculaResponseDTO = {
   estagio: boolean
   estudanteId: string
   id: string
-  integralizacaoPorcentagemDisciplinas: string
+  integralizacaoPorcentagemDisciplinas: number
   periodoAtual: number
   periodoEntrada: string
   situacao: string

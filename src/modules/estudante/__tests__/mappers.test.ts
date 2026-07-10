@@ -96,7 +96,7 @@ describe('withMatriculas', () => {
         estagio: false,
         estudanteId: '019d8373-96d0-7482-9838-a51b00466400',
         id: '019d8373-96d0-7482-9838-ccc5cc62d1d0',
-        integralizacaoPorcentagemDisciplinas: '0.00',
+        integralizacaoPorcentagemDisciplinas: 0.0,
         periodoAtual: 1,
         periodoEntrada: '2026/1',
         situacao: 'Em curso',

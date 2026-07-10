@@ -138,10 +138,11 @@ export const matricula = pgTable(
       .primaryKey(),
 
     integralizacaoPorcentagemDisciplinas: decimal('integralizacao_porcentagem_disciplinas', {
+      mode: 'number',
       precision: 5,
       scale: 2,
     })
-      .default('0.00')
+      .default(0.0)
       .notNull(),
 
     periodoAtual: smallint('periodo_atual').notNull(),

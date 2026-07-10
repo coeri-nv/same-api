@@ -280,7 +280,7 @@ function generateMatriculas(estudanteIds: string[], cursoIds: string[], count: n
     dataProvavelConclusao: null | string
     estagio: boolean
     estudanteId: string
-    integralizacaoPorcentagemDisciplinas: string
+    integralizacaoPorcentagemDisciplinas: number
     periodoAtual: number
     periodoEntrada: string
     situacao: string
@@ -337,7 +337,9 @@ function generateMatriculas(estudanteIds: string[], cursoIds: string[], count: n
       dataProvavelConclusao: probConclusao,
       estagio: faker.datatype.boolean({ probability: 0.15 }),
       estudanteId,
-      integralizacaoPorcentagemDisciplinas: `${String(integralizacao).padStart(2, '0')}.${String(randomInt(0, 99)).padStart(2, '0')}`,
+      integralizacaoPorcentagemDisciplinas: Number.parseFloat(
+        `${String(integralizacao).padStart(2, '0')}.${String(randomInt(0, 99)).padStart(2, '0')}`,
+      ),
       periodoAtual,
       periodoEntrada,
       situacao,

@@ -8,25 +8,25 @@ import { MatriculaService } from '../service'
 
 const validatePorcentagem = (
   MatriculaService as unknown as {
-    validatePorcentagem: (value?: null | string) => void
+    validatePorcentagem: (value?: null | number) => void
   }
 ).validatePorcentagem
 
 describe('MatriculaService.validatePorcentagem', () => {
-  it('deve aceitar valor válido 50.00', () => {
-    expect(() => validatePorcentagem('50.00')).not.toThrow()
+  it('deve aceitar valor válido 50.0', () => {
+    expect(() => validatePorcentagem(50.0)).not.toThrow()
   })
 
-  it('deve aceitar valor 0.00', () => {
-    expect(() => validatePorcentagem('0.00')).not.toThrow()
+  it('deve aceitar valor 0.0', () => {
+    expect(() => validatePorcentagem(0.0)).not.toThrow()
   })
 
-  it('deve aceitar valor 100.00', () => {
-    expect(() => validatePorcentagem('100.00')).not.toThrow()
+  it('deve aceitar valor 100.0', () => {
+    expect(() => validatePorcentagem(100.0)).not.toThrow()
   })
 
   it('deve aceitar valor inteiro sem decimais', () => {
-    expect(() => validatePorcentagem('75')).not.toThrow()
+    expect(() => validatePorcentagem(75)).not.toThrow()
   })
 
   it('deve aceitar undefined sem lançar erro', () => {
@@ -38,16 +38,16 @@ describe('MatriculaService.validatePorcentagem', () => {
   })
 
   it('deve lançar AppError para valor acima de 100', () => {
-    expect(() => validatePorcentagem('150.00')).toThrow(AppError)
+    expect(() => validatePorcentagem(150.0)).toThrow(AppError)
   })
 
   it('deve lançar AppError para valor abaixo de 0', () => {
-    expect(() => validatePorcentagem('-10.00')).toThrow(AppError)
+    expect(() => validatePorcentagem(-10.0)).toThrow(AppError)
   })
 
   it('deve lançar AppError com status 400 para valor acima do limite', () => {
     try {
-      validatePorcentagem('150.00')
+      validatePorcentagem(150.0)
     } catch (error) {
       expect(error).toBeInstanceOf(AppError)
       expect((error as AppError).statusCode).toBe(HttpStatusCode.BAD_REQUEST)
@@ -57,7 +57,7 @@ describe('MatriculaService.validatePorcentagem', () => {
 
   it('deve lançar AppError com status 400 para valor abaixo do limite', () => {
     try {
-      validatePorcentagem('-5.00')
+      validatePorcentagem(-5.0)
     } catch (error) {
       expect(error).toBeInstanceOf(AppError)
       expect((error as AppError).statusCode).toBe(HttpStatusCode.BAD_REQUEST)
@@ -65,11 +65,11 @@ describe('MatriculaService.validatePorcentagem', () => {
     }
   })
 
-  it('deve lançar AppError para string não numérica', () => {
-    expect(() => validatePorcentagem('abc')).toThrow(AppError)
+  it('deve lançar AppError para NaN', () => {
+    expect(() => validatePorcentagem(NaN)).toThrow(AppError)
   })
 
-  it('deve lançar AppError para string vazia', () => {
-    expect(() => validatePorcentagem('')).toThrow(AppError)
+  it('deve lançar AppError para Infinity', () => {
+    expect(() => validatePorcentagem(Infinity)).toThrow(AppError)
   })
 })
