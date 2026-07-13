@@ -207,12 +207,10 @@ const matriculaResumida = t.Object(
       description: 'Data de ingresso (YYYY-MM-DD)',
       examples: ['2026-02-01'],
     }),
-    dataProvavelConclusao: t.Nullable(
-      t.String({
-        description: 'Data provável de conclusão (YYYY-MM-DD)',
-        examples: ['2030-12-31'],
-      }),
-    ),
+    dataProvavelConclusao: t.String({
+      description: 'Data provável de conclusão (YYYY-MM-DD)',
+      examples: ['2030-12-31'],
+    }),
     estagio: Type.Boolean({
       description: 'Indica se o estudante já concluiu o estágio',
       examples: [false],
@@ -304,7 +302,7 @@ const successEstudante = t.Object(
               },
               cursoId: '019d8373-96d0-7482-9838-a51b00466400',
               dataIngresso: '2026-02-01',
-              dataProvavelConclusao: null,
+              dataProvavelConclusao: '2030-12-31',
               estagio: false,
               estudanteId: '019d8373-96d0-7482-9838-a51b00466400',
               id: '019d8373-96d0-7482-9838-a51b00466400',

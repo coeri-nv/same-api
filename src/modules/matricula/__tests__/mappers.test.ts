@@ -11,7 +11,7 @@ function makeRawMatricula(overrides?: Partial<MatriculaPublicEntity>): Matricula
     createdAt: new Date('2026-01-15T10:30:00.000Z'),
     cursoId: '019d8373-96d0-7482-9838-bbb5cc62d1d0',
     dataIngresso: '2026-02-01',
-    dataProvavelConclusao: null,
+    dataProvavelConclusao: '2030-12-31',
     estagio: false,
     estudanteId: '019d8373-96d0-7482-9838-a51b00466400',
     id: '019d8373-96d0-7482-9838-ccc5cc62d1d0',
@@ -68,12 +68,7 @@ describe('toMatriculaResponse', () => {
     expect(result.dataIngresso).toBe('2025-08-01')
   })
 
-  it('deve preservar dataProvavelConclusao como null quando ausente', () => {
-    const result = toMatriculaResponse(makeRawMatricula({ dataProvavelConclusao: null }))
-    expect(result.dataProvavelConclusao).toBeNull()
-  })
-
-  it('deve preservar dataProvavelConclusao quando presente', () => {
+  it('deve preservar dataProvavelConclusao', () => {
     const result = toMatriculaResponse(makeRawMatricula({ dataProvavelConclusao: '2030-12-31' }))
     expect(result.dataProvavelConclusao).toBe('2030-12-31')
   })

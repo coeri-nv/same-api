@@ -1,8 +1,8 @@
 export const ROUTES = {
-  calendario: '/calendario',
-  curso: '/curso',
+  calendario: '/calendarios',
+  curso: '/cursos',
   docs: '/docs',
-  estudante: '/estudante',
+  estudante: '/estudantes',
   health: '/health',
-  matricula: '/matricula',
+  matricula: '/matriculas',
 } as const

@@ -123,7 +123,7 @@ export const matricula = pgTable(
 
     dataIngresso: date('data_ingresso', { mode: 'string' }).notNull(),
 
-    dataProvavelConclusao: date('data_provavel_conclusao', { mode: 'string' }),
+    dataProvavelConclusao: date('data_provavel_conclusao', { mode: 'string' }).notNull(),
 
     estagio: boolean('estagio').default(false).notNull(),
 

@@ -277,7 +277,7 @@ function generateMatriculas(estudanteIds: string[], cursoIds: string[], count: n
     codigoMatricula: string
     cursoId: string
     dataIngresso: string
-    dataProvavelConclusao: null | string
+    dataProvavelConclusao: string
     estagio: boolean
     estudanteId: string
     integralizacaoPorcentagemDisciplinas: number
@@ -312,15 +312,11 @@ function generateMatriculas(estudanteIds: string[], cursoIds: string[], count: n
     const periodoAtual = Math.min(Math.max(Math.floor(anosCursados * 2) + 1, 1), 10)
 
     const dataIngresso = new Date(entryYear, entrySemester === 1 ? 1 : 7, 1)
-    const probConclusao: null | string =
-      faker.helpers.maybe(
-        () => {
-          const d = new Date(dataIngresso)
-          d.setFullYear(d.getFullYear() + 4)
-          return d.toISOString().split('T')[0]
-        },
-        { probability: 0.6 },
-      ) ?? null
+    const probConclusao = (() => {
+      const d = new Date(dataIngresso)
+      d.setFullYear(d.getFullYear() + 4)
+      return d.toISOString().split('T')[0]
+    })()
 
     const situacaoWeights = [0.65, 0.1, 0.1, 0.05, 0.05, 0.05]
     const situacao = faker.helpers.weightedArrayElement(
@@ -328,6 +324,7 @@ function generateMatriculas(estudanteIds: string[], cursoIds: string[], count: n
     )
 
     const integralizacao = Math.min(Math.max(periodoAtual * randomInt(10, 15), 0), 100)
+    const decimal = integralizacao === 100 ? 0 : randomInt(0, 99)
 
     matriculas.push({
       atividadeComplementar: faker.datatype.boolean({ probability: 0.3 }),
@@ -338,7 +335,7 @@ function generateMatriculas(estudanteIds: string[], cursoIds: string[], count: n
       estagio: faker.datatype.boolean({ probability: 0.15 }),
       estudanteId,
       integralizacaoPorcentagemDisciplinas: Number.parseFloat(
-        `${String(integralizacao).padStart(2, '0')}.${String(randomInt(0, 99)).padStart(2, '0')}`,
+        `${integralizacao}.${String(decimal).padStart(2, '0')}`,
       ),
       periodoAtual,
       periodoEntrada,
