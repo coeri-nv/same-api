@@ -160,6 +160,10 @@ const cursoResumido = t.Object(
       examples: ['019d8373-96d0-7482-9838-a51b00466400'],
       format: 'uuid',
     }),
+    matrizVinculo: Type.Integer({
+      description: 'Matriz de vínculo do curso',
+      examples: [12424],
+    }),
     nome: t.String({
       description: 'Nome completo do curso',
       examples: ['Ciência da Computação'],
@@ -295,6 +299,7 @@ const successEstudante = t.Object(
               curso: {
                 createdAt: '2026-04-12T20:48:03.857Z',
                 id: '019d8373-96d0-7482-9838-a51b00466400',
+                matrizVinculo: 12424,
                 nome: 'Ciência da Computação',
                 prazoIntegralizacaoSemestres: 8,
                 prazoLimiteIntegralizacaoSemestres: 12,

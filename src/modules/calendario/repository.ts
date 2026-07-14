@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { asc, eq } from 'drizzle-orm'
 
 import { db } from '@/database/client'
 import { calendario as calendarioTable } from '@/database/schema'
@@ -27,7 +27,10 @@ export abstract class CalendarioRepository {
   }
 
   static async findAll(): Promise<CalendarioResponseDTO[]> {
-    const calendarios = await db.select(CALENDARIO_SELECT_PUBLIC_FIELDS).from(calendarioTable)
+    const calendarios = await db
+      .select(CALENDARIO_SELECT_PUBLIC_FIELDS)
+      .from(calendarioTable)
+      .orderBy(asc(calendarioTable.dataInicio))
 
     return calendarios.map(toCalendarioResponse)
   }

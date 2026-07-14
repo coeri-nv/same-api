@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { desc, eq } from 'drizzle-orm'
 
 import { db } from '@/database/client'
 import { matricula as matriculaTable } from '@/database/schema'
@@ -30,7 +30,10 @@ export abstract class MatriculaRepository {
   }
 
   static async findAll(): Promise<MatriculaResponseDTO[]> {
-    const matriculas = await db.select(MATRICULA_SELECT_PUBLIC_FIELDS).from(matriculaTable)
+    const matriculas = await db
+      .select(MATRICULA_SELECT_PUBLIC_FIELDS)
+      .from(matriculaTable)
+      .orderBy(desc(matriculaTable.dataIngresso))
 
     return matriculas.map(toMatriculaResponse)
   }

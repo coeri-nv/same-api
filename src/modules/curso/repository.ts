@@ -1,4 +1,4 @@
-import { and, count, eq } from 'drizzle-orm'
+import { and, asc, count, eq } from 'drizzle-orm'
 
 import { db } from '@/database/client'
 import { curso as cursoTable, matricula as matriculaTable } from '@/database/schema'
@@ -35,7 +35,10 @@ export abstract class CursoRepository {
   }
 
   static async findAll(): Promise<CursoResponseDTO[]> {
-    const cursos = await db.select(CURSO_SELECT_PUBLIC_FIELDS).from(cursoTable)
+    const cursos = await db
+      .select(CURSO_SELECT_PUBLIC_FIELDS)
+      .from(cursoTable)
+      .orderBy(asc(cursoTable.nome))
 
     return cursos.map(toCursoResponse)
   }

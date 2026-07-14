@@ -36,6 +36,7 @@ export abstract class EstudanteRepository {
 
   static async findAll(): Promise<EstudanteComMatriculasDTO[]> {
     const result = await db.query.estudante.findMany({
+      orderBy: (estudante, { asc }) => [asc(estudante.nome)],
       with: {
         matriculas: {
           with: {
