@@ -264,10 +264,10 @@ function gerarEmailUnico(nome: string): string {
 const SITUACOES = [
   'Em curso',
   'Trancado',
-  'Concluído',
-  'Cancelado',
-  'Afastado',
-  'Transferido',
+  'Integralizado em fase escolar',
+  'Regime domiciliar',
+  'Aluno especial',
+  'Ouvinte',
 ] as const
 
 function generateMatriculas(estudanteIds: string[], cursoIds: string[], count: number) {
