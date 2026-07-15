@@ -46,9 +46,11 @@ export abstract class EstudanteRepository {
       },
     })
 
-    return result.map((row) =>
-      withMatriculas(toEstudanteResponse(row), row.matriculas.map(toMatriculaComCursoResponse)),
-    )
+    return result
+      .filter((row) => row.matriculas.length > 0)
+      .map((row) =>
+        withMatriculas(toEstudanteResponse(row), row.matriculas.map(toMatriculaComCursoResponse)),
+      )
   }
 
   static async findByEmail(email: string): Promise<EstudanteResponseDTO | null> {
