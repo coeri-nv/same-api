@@ -270,8 +270,17 @@ const SITUACOES = [
   'Ouvinte',
 ] as const
 
-function generateMatriculas(estudanteIds: string[], cursoIds: string[], count: number) {
+// ---------------------------------------------------------------------------
+// Matriculas em risco de jubilamento
+// ---------------------------------------------------------------------------
+
+interface CursoSeedComId extends CursoSeed {
+  id: string
+}
+
+function generateMatriculas(estudanteIds: string[], cursos: CursoSeedComId[], count: number) {
   const usedCombinations = new Set<string>()
+  const cursoIds = cursos.map((c) => c.id)
   const matriculas: Array<{
     atividadeComplementar: boolean
     codigoMatricula: string
@@ -289,7 +298,18 @@ function generateMatriculas(estudanteIds: string[], cursoIds: string[], count: n
 
   let codigoIndex = 1
 
-  for (let i = 0; i < count; i++) {
+  // --- Gera primeiro as matrículas em risco de jubilamento ---
+  const { matriculas: matriculasEmRisco, nextCodeIndex } = gerarMatriculasEmRisco(
+    estudanteIds,
+    cursos,
+    usedCombinations,
+    codigoIndex,
+  )
+  codigoIndex = nextCodeIndex
+  matriculas.push(...matriculasEmRisco)
+
+  // --- Depois preenche o restante com matrículas aleatórias ---
+  for (let i = matriculas.length; i < count; i++) {
     let estudanteId: string
     let cursoId: string
     let attempts = 0
@@ -347,6 +367,133 @@ function generateMatriculas(estudanteIds: string[], cursoIds: string[], count: n
   return matriculas
 }
 
+/**
+ * Gera matrículas propositais de estudantes em risco de jubilamento:
+ *
+ *  - Situação "Em curso"
+ *  - Já ultrapassaram o prazo normal de conclusão do curso
+ *  - Possuem menos de 50% de integralização das disciplinas
+ *
+ * A regra de negócio é definida em/docs/regras/jubilamento-regra-01.md
+ */
+function gerarMatriculasEmRisco(
+  estudanteIds: string[],
+  cursos: CursoSeedComId[],
+  usedCombinations: Set<string>,
+  startCodeIndex: number,
+): {
+  matriculas: Array<{
+    atividadeComplementar: boolean
+    codigoMatricula: string
+    cursoId: string
+    dataIngresso: string
+    dataProvavelConclusao: string
+    estagio: boolean
+    estudanteId: string
+    integralizacaoPorcentagemDisciplinas: number
+    periodoAtual: number
+    periodoEntrada: string
+    situacao: string
+    tcc: boolean
+  }>
+  nextCodeIndex: number
+} {
+  const currentYear = new Date().getFullYear() // 2026
+  const currentSemesterFirstHalf = 1
+  const matriculas = []
+  const cursoPorNome = new Map(cursos.map((c) => [c.nome, c]))
+
+  // Índice auxiliar para percorrer estudantes sequencialmente
+  let estudanteIdx = 0
+
+  function proximoEstudanteDisponivel(cursoId: string): null | string {
+    for (let tentativa = 0; tentativa < estudanteIds.length; tentativa++) {
+      const eId = estudanteIds[estudanteIdx % estudanteIds.length]
+      estudanteIdx++
+      if (!usedCombinations.has(`${eId}:${cursoId}`)) return eId
+    }
+    return null
+  }
+
+  // --- Cenários de risco para cada curso ---
+  // Escolhemos anos de entrada antigos o suficiente para que o
+  // número de semestres decorridos > prazoIntegralizacaoSemestres
+  const cenarios: Array<{
+    cursoNome: string
+    entrySemester: number
+    entryYear: number
+    integralizacao: number
+  }> = [
+    // Cursos com prazo 8 semestres (4 anos) — entradas em 2019/2020
+    { cursoNome: 'Ciência da Computação', entrySemester: 1, entryYear: 2019, integralizacao: 35 },
+    { cursoNome: 'Engenharia de Software', entrySemester: 2, entryYear: 2019, integralizacao: 28 },
+    { cursoNome: 'Sistemas de Informação', entrySemester: 1, entryYear: 2020, integralizacao: 42 },
+    { cursoNome: 'Administração', entrySemester: 1, entryYear: 2019, integralizacao: 32 },
+    { cursoNome: 'Pedagogia', entrySemester: 1, entryYear: 2020, integralizacao: 38 },
+    { cursoNome: 'Enfermagem', entrySemester: 2, entryYear: 2019, integralizacao: 30 },
+    // Curso com prazo 4 semestres (2 anos) — entrada em 2022
+    {
+      cursoNome: 'Análise e Desenvolvimento de Sistemas',
+      entrySemester: 1,
+      entryYear: 2022,
+      integralizacao: 18,
+    },
+    // Cursos com prazo 10 semestres (5 anos) — entradas em 2018/2019
+    { cursoNome: 'Direito', entrySemester: 2, entryYear: 2018, integralizacao: 45 },
+    { cursoNome: 'Psicologia', entrySemester: 1, entryYear: 2019, integralizacao: 38 },
+    { cursoNome: 'Engenharia Civil', entrySemester: 1, entryYear: 2018, integralizacao: 30 },
+    { cursoNome: 'Arquitetura e Urbanismo', entrySemester: 1, entryYear: 2019, integralizacao: 28 },
+    // Curso com prazo 12 semestres (6 anos) — entrada em 2017
+    { cursoNome: 'Medicina', entrySemester: 1, entryYear: 2017, integralizacao: 40 },
+  ]
+
+  for (const cenario of cenarios) {
+    const curso = cursoPorNome.get(cenario.cursoNome)
+    if (!curso) continue
+
+    const estudanteId = proximoEstudanteDisponivel(curso.id)
+    if (!estudanteId) continue
+
+    usedCombinations.add(`${estudanteId}:${curso.id}`)
+
+    const { entrySemester, entryYear, integralizacao } = cenario
+    const periodoEntrada = `${entryYear}/${entrySemester}`
+
+    // Calcula quantos semestres se passaram desde o ingresso
+    const semestresDecorridos =
+      (currentYear - entryYear) * 2 + (currentSemesterFirstHalf - entrySemester)
+
+    const periodoAtual = Math.min(semestresDecorridos, 14)
+
+    const dataIngresso = new Date(entryYear, entrySemester === 1 ? 1 : 7, 1)
+
+    // dataProvavelConclusao baseada no prazo normal de integralização
+    const conclusaoDate = new Date(dataIngresso)
+    conclusaoDate.setMonth(conclusaoDate.getMonth() + curso.prazoIntegralizacaoSemestres * 6)
+
+    const decimal = randomInt(0, 99)
+
+    matriculas.push({
+      atividadeComplementar: false,
+      codigoMatricula: generateMatriculaCodigo(entryYear, entrySemester, startCodeIndex++),
+      cursoId: curso.id,
+      dataIngresso: dataIngresso.toISOString().split('T')[0],
+      dataProvavelConclusao: conclusaoDate.toISOString().split('T')[0],
+      estagio: false,
+      estudanteId,
+      integralizacaoPorcentagemDisciplinas: Number.parseFloat(
+        `${integralizacao}.${String(decimal).padStart(2, '0')}`,
+      ),
+      periodoAtual,
+      periodoEntrada,
+      situacao: 'Em curso',
+      tcc: false,
+    })
+  }
+
+  return { matriculas, nextCodeIndex: startCodeIndex }
+}
+
 // ---------------------------------------------------------------------------
 // Main seed
 // ---------------------------------------------------------------------------
@@ -379,8 +526,14 @@ async function seed() {
 
     // Seed Matriculas
     const estudanteIds = insertedEstudantes.map((e) => e.id)
-    const cursoIds = insertedCursos.map((c) => c.id)
-    const matriculasData = generateMatriculas(estudanteIds, cursoIds, TOTAL_MATRICULAS)
+    const cursosComId = insertedCursos.map((c) => ({
+      id: c.id,
+      matrizVinculo: c.matrizVinculo,
+      nome: c.nome,
+      prazoIntegralizacaoSemestres: c.prazoIntegralizacaoSemestres,
+      prazoLimiteIntegralizacaoSemestres: c.prazoLimiteIntegralizacaoSemestres,
+    }))
+    const matriculasData = generateMatriculas(estudanteIds, cursosComId, TOTAL_MATRICULAS)
     const insertedMatriculas = await db.insert(matricula).values(matriculasData).returning()
 
     // Resumo
