@@ -64,7 +64,7 @@ export abstract class MatriculaService {
         codigoMatricula: data.codigoMatricula.trim(),
         cursoId: data.cursoId,
         dataIngresso: data.dataIngresso,
-        dataProvavelConclusao: data.dataProvavelConclusao,
+        dataProvavelConclusao: data.dataProvavelConclusao ?? null,
         estagio: data.estagio ?? false,
         estudanteId: data.estudanteId,
         integralizacaoPorcentagemDisciplinas: data.integralizacaoPorcentagemDisciplinas ?? 0.0,

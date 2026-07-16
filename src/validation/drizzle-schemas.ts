@@ -295,11 +295,14 @@ export const matriculaSelectSchema = createSelectSchema(matriculaTable, {
     description: 'Data de ingresso (YYYY-MM-DD)',
     examples: ['2026-02-01'],
   }),
-  dataProvavelConclusao: T.String({
-    description: 'Data provável de conclusão (YYYY-MM-DD)',
-    examples: ['2030-12-31'],
-    format: 'date',
-  }),
+  dataProvavelConclusao: T.Union([
+    T.String({
+      description: 'Data provável de conclusão (YYYY-MM-DD)',
+      examples: ['2030-12-31'],
+      format: 'date',
+    }),
+    T.Null({ description: 'Data de conclusão não definida' }),
+  ]),
   estagio: T.Boolean({
     description: 'Indica se o estudante já concluiu o estágio',
     examples: [false],
@@ -351,11 +354,16 @@ const _matriculaInsert = createInsertSchema(matriculaTable, {
     examples: ['2026-02-01'],
     format: 'date',
   }),
-  dataProvavelConclusao: T.String({
-    description: 'Data provável de conclusão (YYYY-MM-DD)',
-    examples: ['2030-12-31'],
-    format: 'date',
-  }),
+  dataProvavelConclusao: T.Optional(
+    T.Union([
+      T.String({
+        description: 'Data provável de conclusão (YYYY-MM-DD)',
+        examples: ['2030-12-31'],
+        format: 'date',
+      }),
+      T.Null({ description: 'Limpar data de conclusão' }),
+    ]),
+  ),
   estagio: T.Optional(
     T.Boolean({ description: 'Indica se o estudante já concluiu o estágio', examples: [false] }),
   ),
@@ -433,11 +441,14 @@ const _matriculaUpdate = createUpdateSchema(matriculaTable, {
     }),
   ),
   dataProvavelConclusao: T.Optional(
-    T.String({
-      description: 'Nova data provável de conclusão (YYYY-MM-DD)',
-      examples: ['2030-12-31'],
-      format: 'date',
-    }),
+    T.Union([
+      T.String({
+        description: 'Nova data provável de conclusão (YYYY-MM-DD)',
+        examples: ['2030-12-31'],
+        format: 'date',
+      }),
+      T.Null({ description: 'Limpar data de conclusão' }),
+    ]),
   ),
   estagio: T.Optional(
     T.Boolean({ description: 'Indica se o estudante já concluiu o estágio', examples: [true] }),

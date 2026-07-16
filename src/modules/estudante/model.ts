@@ -211,10 +211,13 @@ const matriculaResumida = t.Object(
       description: 'Data de ingresso (YYYY-MM-DD)',
       examples: ['2026-02-01'],
     }),
-    dataProvavelConclusao: t.String({
-      description: 'Data provável de conclusão (YYYY-MM-DD)',
-      examples: ['2030-12-31'],
-    }),
+    dataProvavelConclusao: t.Union([
+      t.String({
+        description: 'Data provável de conclusão (YYYY-MM-DD)',
+        examples: ['2030-12-31'],
+      }),
+      t.Null({ description: 'Data de conclusão não definida' }),
+    ]),
     estagio: Type.Boolean({
       description: 'Indica se o estudante já concluiu o estágio',
       examples: [false],

@@ -19,7 +19,7 @@ export type MatriculaResponseDTO = {
   createdAt: string
   cursoId: string
   dataIngresso: string
-  dataProvavelConclusao: string
+  dataProvavelConclusao: null | string
   estagio: boolean
   estudanteId: string
   id: string

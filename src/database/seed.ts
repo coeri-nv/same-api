@@ -286,7 +286,7 @@ function generateMatriculas(estudanteIds: string[], cursos: CursoSeedComId[], co
     codigoMatricula: string
     cursoId: string
     dataIngresso: string
-    dataProvavelConclusao: string
+    dataProvavelConclusao: null | string
     estagio: boolean
     estudanteId: string
     integralizacaoPorcentagemDisciplinas: number
@@ -309,6 +309,8 @@ function generateMatriculas(estudanteIds: string[], cursos: CursoSeedComId[], co
   matriculas.push(...matriculasEmRisco)
 
   // --- Depois preenche o restante com matrículas aleatórias ---
+  // ~12% das matrículas não terão dataProvavelConclusao (null),
+  // simulando casos onde a data ainda não foi calculada/definida
   for (let i = matriculas.length; i < count; i++) {
     let estudanteId: string
     let cursoId: string
@@ -332,11 +334,16 @@ function generateMatriculas(estudanteIds: string[], cursos: CursoSeedComId[], co
     const periodoAtual = Math.min(Math.max(Math.floor(anosCursados * 2) + 1, 1), 10)
 
     const dataIngresso = new Date(entryYear, entrySemester === 1 ? 1 : 7, 1)
-    const probConclusao = (() => {
-      const d = new Date(dataIngresso)
-      d.setFullYear(d.getFullYear() + 4)
-      return d.toISOString().split('T')[0]
-    })()
+
+    // Data de conclusão opcional — ~12% das matrículas ficam sem
+    const temDataConclusao = faker.datatype.boolean({ probability: 0.88 })
+    const dataProvavelConclusao = temDataConclusao
+      ? (() => {
+          const d = new Date(dataIngresso)
+          d.setFullYear(d.getFullYear() + 4)
+          return d.toISOString().split('T')[0]
+        })()
+      : null
 
     const situacaoWeights = [0.65, 0.1, 0.1, 0.05, 0.05, 0.05]
     const situacao = faker.helpers.weightedArrayElement(
@@ -351,7 +358,7 @@ function generateMatriculas(estudanteIds: string[], cursos: CursoSeedComId[], co
       codigoMatricula: generateMatriculaCodigo(entryYear, entrySemester, codigoIndex++),
       cursoId,
       dataIngresso: dataIngresso.toISOString().split('T')[0],
-      dataProvavelConclusao: probConclusao,
+      dataProvavelConclusao,
       estagio: faker.datatype.boolean({ probability: 0.15 }),
       estudanteId,
       integralizacaoPorcentagemDisciplinas: Number.parseFloat(
@@ -387,7 +394,7 @@ function gerarMatriculasEmRisco(
     codigoMatricula: string
     cursoId: string
     dataIngresso: string
-    dataProvavelConclusao: string
+    dataProvavelConclusao: null | string
     estagio: boolean
     estudanteId: string
     integralizacaoPorcentagemDisciplinas: number
