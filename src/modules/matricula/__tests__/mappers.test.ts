@@ -45,6 +45,13 @@ describe('toMatriculaResponse', () => {
     expect(typeof result.ultimaModificacaoStatus).toBe('string')
   })
 
+  it('deve retornar null para ultimaModificacaoStatus quando for null', () => {
+    const result = toMatriculaResponse(
+      makeRawMatricula({ ultimaModificacaoStatus: null as unknown as Date | null }),
+    )
+    expect(result.ultimaModificacaoStatus).toBeNull()
+  })
+
   it('deve preservar booleans', () => {
     const result = toMatriculaResponse(
       makeRawMatricula({

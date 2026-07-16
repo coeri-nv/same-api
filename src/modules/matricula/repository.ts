@@ -71,7 +71,7 @@ export abstract class MatriculaRepository {
 
     const [updated] = await db
       .update(matriculaTable)
-      .set({ ...data, ultimaModificacaoStatus: new Date(), updatedAt: new Date() })
+      .set({ ...data, updatedAt: new Date() })
       .where(eq(matriculaTable.id, id))
       .returning(MATRICULA_SELECT_PUBLIC_FIELDS)
 

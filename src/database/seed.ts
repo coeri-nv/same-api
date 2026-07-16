@@ -286,7 +286,7 @@ function generateMatriculas(estudanteIds: string[], cursos: CursoSeedComId[], co
     codigoMatricula: string
     cursoId: string
     dataIngresso: string
-    dataProvavelConclusao: null | string
+    dataProvavelConclusao: string
     estagio: boolean
     estudanteId: string
     integralizacaoPorcentagemDisciplinas: number
@@ -294,6 +294,7 @@ function generateMatriculas(estudanteIds: string[], cursos: CursoSeedComId[], co
     periodoEntrada: string
     situacao: string
     tcc: boolean
+    ultimaModificacaoStatus?: Date | null
   }> = []
 
   let codigoIndex = 1
@@ -309,8 +310,6 @@ function generateMatriculas(estudanteIds: string[], cursos: CursoSeedComId[], co
   matriculas.push(...matriculasEmRisco)
 
   // --- Depois preenche o restante com matrículas aleatórias ---
-  // ~12% das matrículas não terão dataProvavelConclusao (null),
-  // simulando casos onde a data ainda não foi calculada/definida
   for (let i = matriculas.length; i < count; i++) {
     let estudanteId: string
     let cursoId: string
@@ -335,15 +334,12 @@ function generateMatriculas(estudanteIds: string[], cursos: CursoSeedComId[], co
 
     const dataIngresso = new Date(entryYear, entrySemester === 1 ? 1 : 7, 1)
 
-    // Data de conclusão opcional — ~12% das matrículas ficam sem
-    const temDataConclusao = faker.datatype.boolean({ probability: 0.88 })
-    const dataProvavelConclusao = temDataConclusao
-      ? (() => {
-          const d = new Date(dataIngresso)
-          d.setFullYear(d.getFullYear() + 4)
-          return d.toISOString().split('T')[0]
-        })()
-      : null
+    // Data provável de conclusão baseada em 4 anos após ingresso
+    const dataProvavelConclusao = (() => {
+      const d = new Date(dataIngresso)
+      d.setFullYear(d.getFullYear() + 4)
+      return d.toISOString().split('T')[0]
+    })()
 
     const situacaoWeights = [0.65, 0.1, 0.1, 0.05, 0.05, 0.05]
     const situacao = faker.helpers.weightedArrayElement(
@@ -352,6 +348,15 @@ function generateMatriculas(estudanteIds: string[], cursos: CursoSeedComId[], co
 
     const integralizacao = Math.min(Math.max(periodoAtual * randomInt(10, 15), 0), 100)
     const decimal = integralizacao === 100 ? 0 : randomInt(0, 99)
+
+    // Situações diferentes de "Em curso" sempre têm ultimaModificacaoStatus preenchida
+    // "Em curso" raramente tem — a data de modificação é definida só quando há alteração
+    const ultimaModificacaoStatus =
+      situacao !== 'Em curso'
+        ? faker.date.recent({ days: 90 })
+        : faker.datatype.boolean({ probability: 0.05 })
+          ? faker.date.recent({ days: 90 })
+          : null
 
     matriculas.push({
       atividadeComplementar: faker.datatype.boolean({ probability: 0.3 }),
@@ -368,6 +373,7 @@ function generateMatriculas(estudanteIds: string[], cursos: CursoSeedComId[], co
       periodoEntrada,
       situacao,
       tcc: faker.datatype.boolean({ probability: 0.1 }),
+      ultimaModificacaoStatus,
     })
   }
 
@@ -394,7 +400,7 @@ function gerarMatriculasEmRisco(
     codigoMatricula: string
     cursoId: string
     dataIngresso: string
-    dataProvavelConclusao: null | string
+    dataProvavelConclusao: string
     estagio: boolean
     estudanteId: string
     integralizacaoPorcentagemDisciplinas: number
@@ -402,6 +408,7 @@ function gerarMatriculasEmRisco(
     periodoEntrada: string
     situacao: string
     tcc: boolean
+    ultimaModificacaoStatus?: Date | null
   }>
   nextCodeIndex: number
 } {
@@ -480,6 +487,11 @@ function gerarMatriculasEmRisco(
 
     const decimal = randomInt(0, 99)
 
+    // Matrículas de risco estão todas em "Em curso", então ultimaModificacaoStatus fica null
+    // (apenas algumas com data para exemplificar casos raros)
+    const ultimaModificacaoStatus: Date | null =
+      matriculas.length < 3 ? faker.date.recent({ days: 90 }) : null
+
     matriculas.push({
       atividadeComplementar: false,
       codigoMatricula: generateMatriculaCodigo(entryYear, entrySemester, startCodeIndex++),
@@ -495,6 +507,7 @@ function gerarMatriculasEmRisco(
       periodoEntrada,
       situacao: 'Em curso',
       tcc: false,
+      ultimaModificacaoStatus,
     })
   }
 

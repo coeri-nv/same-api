@@ -19,7 +19,7 @@ export type MatriculaResponseDTO = {
   createdAt: string
   cursoId: string
   dataIngresso: string
-  dataProvavelConclusao: null | string
+  dataProvavelConclusao: string
   estagio: boolean
   estudanteId: string
   id: string
@@ -28,7 +28,7 @@ export type MatriculaResponseDTO = {
   periodoEntrada: string
   situacao: string
   tcc: boolean
-  ultimaModificacaoStatus: string
+  ultimaModificacaoStatus: null | string
   updatedAt: string
 }
 
@@ -78,7 +78,7 @@ export function toMatriculaResponse(raw: MatriculaPublicEntity): MatriculaRespon
     periodoEntrada: raw.periodoEntrada,
     situacao: raw.situacao,
     tcc: raw.tcc,
-    ultimaModificacaoStatus: raw.ultimaModificacaoStatus.toISOString(),
+    ultimaModificacaoStatus: raw.ultimaModificacaoStatus?.toISOString() ?? null,
     updatedAt: raw.updatedAt.toISOString(),
   }
 }

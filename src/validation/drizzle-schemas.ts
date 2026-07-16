@@ -295,14 +295,11 @@ export const matriculaSelectSchema = createSelectSchema(matriculaTable, {
     description: 'Data de ingresso (YYYY-MM-DD)',
     examples: ['2026-02-01'],
   }),
-  dataProvavelConclusao: T.Union([
-    T.String({
-      description: 'Data provável de conclusão (YYYY-MM-DD)',
-      examples: ['2030-12-31'],
-      format: 'date',
-    }),
-    T.Null({ description: 'Data de conclusão não definida' }),
-  ]),
+  dataProvavelConclusao: T.String({
+    description: 'Data provável de conclusão (YYYY-MM-DD)',
+    examples: ['2030-12-31'],
+    format: 'date',
+  }),
   estagio: T.Boolean({
     description: 'Indica se o estudante já concluiu o estágio',
     examples: [false],
@@ -323,11 +320,14 @@ export const matriculaSelectSchema = createSelectSchema(matriculaTable, {
   }),
   situacao: T.String({ description: 'Situação atual da matrícula', examples: ['Em curso'] }),
   tcc: T.Boolean({ description: 'Indica se o estudante já concluiu o TCC', examples: [false] }),
-  ultimaModificacaoStatus: T.String({
-    description: 'Data da última modificação de status (ISO 8601)',
-    examples: ['2026-04-11T10:30:00.000Z'],
-    format: 'date-time',
-  }),
+  ultimaModificacaoStatus: T.Union([
+    T.String({
+      description: 'Data da última modificação de status (ISO 8601)',
+      examples: ['2026-04-11T10:30:00.000Z'],
+      format: 'date-time',
+    }),
+    T.Null({ description: 'Status ainda não modificado' }),
+  ]),
   ...TIMESTAMPS_SELECT,
 })
 
@@ -354,16 +354,11 @@ const _matriculaInsert = createInsertSchema(matriculaTable, {
     examples: ['2026-02-01'],
     format: 'date',
   }),
-  dataProvavelConclusao: T.Optional(
-    T.Union([
-      T.String({
-        description: 'Data provável de conclusão (YYYY-MM-DD)',
-        examples: ['2030-12-31'],
-        format: 'date',
-      }),
-      T.Null({ description: 'Limpar data de conclusão' }),
-    ]),
-  ),
+  dataProvavelConclusao: T.String({
+    description: 'Data provável de conclusão (YYYY-MM-DD)',
+    examples: ['2030-12-31'],
+    format: 'date',
+  }),
   estagio: T.Optional(
     T.Boolean({ description: 'Indica se o estudante já concluiu o estágio', examples: [false] }),
   ),
@@ -441,14 +436,11 @@ const _matriculaUpdate = createUpdateSchema(matriculaTable, {
     }),
   ),
   dataProvavelConclusao: T.Optional(
-    T.Union([
-      T.String({
-        description: 'Nova data provável de conclusão (YYYY-MM-DD)',
-        examples: ['2030-12-31'],
-        format: 'date',
-      }),
-      T.Null({ description: 'Limpar data de conclusão' }),
-    ]),
+    T.String({
+      description: 'Nova data provável de conclusão (YYYY-MM-DD)',
+      examples: ['2030-12-31'],
+      format: 'date',
+    }),
   ),
   estagio: T.Optional(
     T.Boolean({ description: 'Indica se o estudante já concluiu o estágio', examples: [true] }),

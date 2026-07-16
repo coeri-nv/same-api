@@ -211,13 +211,10 @@ const matriculaResumida = t.Object(
       description: 'Data de ingresso (YYYY-MM-DD)',
       examples: ['2026-02-01'],
     }),
-    dataProvavelConclusao: t.Union([
-      t.String({
-        description: 'Data provável de conclusão (YYYY-MM-DD)',
-        examples: ['2030-12-31'],
-      }),
-      t.Null({ description: 'Data de conclusão não definida' }),
-    ]),
+    dataProvavelConclusao: t.String({
+      description: 'Data provável de conclusão (YYYY-MM-DD)',
+      examples: ['2030-12-31'],
+    }),
     estagio: Type.Boolean({
       description: 'Indica se o estudante já concluiu o estágio',
       examples: [false],
@@ -252,11 +249,14 @@ const matriculaResumida = t.Object(
       description: 'Indica se o estudante já concluiu o TCC',
       examples: [false],
     }),
-    ultimaModificacaoStatus: t.String({
-      description: 'Data da última modificação de status (ISO 8601)',
-      examples: ['2026-04-11T10:30:00.000Z'],
-      format: 'date-time',
-    }),
+    ultimaModificacaoStatus: t.Union([
+      t.String({
+        description: 'Data da última modificação de status (ISO 8601)',
+        examples: ['2026-04-11T10:30:00.000Z'],
+        format: 'date-time',
+      }),
+      t.Null({ description: 'Status ainda não modificado' }),
+    ]),
     updatedAt: t.String({
       description: 'Data da última atualização (ISO 8601)',
       examples: ['2026-04-11T10:30:00.000Z'],
@@ -319,7 +319,7 @@ const successEstudante = t.Object(
               periodoEntrada: '2026.1',
               situacao: 'Em curso',
               tcc: false,
-              ultimaModificacaoStatus: '2026-04-12T20:48:03.857Z',
+              ultimaModificacaoStatus: null,
               updatedAt: '2026-04-12T20:48:03.857Z',
             },
           ],
