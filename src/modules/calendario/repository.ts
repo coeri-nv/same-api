@@ -1,4 +1,4 @@
-import { asc, eq } from 'drizzle-orm'
+import { and, asc, eq, gte, lte, ne } from 'drizzle-orm'
 
 import { db } from '@/database/client'
 import { calendario as calendarioTable } from '@/database/schema'
@@ -53,6 +53,28 @@ export abstract class CalendarioRepository {
       .where(eq(calendarioTable.semestre, semestre))
 
     return calendario ? toCalendarioResponse(calendario) : null
+  }
+
+  static async findOverlapping(
+    dataInicio: string,
+    dataFim: string,
+    excludeId?: string,
+  ): Promise<CalendarioResponseDTO[]> {
+    const conditions = [
+      lte(calendarioTable.dataInicio, dataFim),
+      gte(calendarioTable.dataFim, dataInicio),
+    ]
+
+    if (excludeId) {
+      conditions.push(ne(calendarioTable.id, excludeId))
+    }
+
+    const calendarios = await db
+      .select(CALENDARIO_SELECT_PUBLIC_FIELDS)
+      .from(calendarioTable)
+      .where(and(...conditions))
+
+    return calendarios.map(toCalendarioResponse)
   }
 
   static async update(

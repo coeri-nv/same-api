@@ -27,6 +27,9 @@ const mockFindBySemestre = mock<(semestre: string) => Promise<CalendarioResponse
 )
 const mockFindById = mock<(id: string) => Promise<CalendarioResponseDTO | null>>()
 const mockCreate = mock<(data: CreateCalendarioDTO) => Promise<CalendarioResponseDTO | null>>()
+const mockFindOverlapping = mock<
+  (dataInicio: string, dataFim: string, excludeId?: string) => Promise<CalendarioResponseDTO[]>
+>(() => Promise.resolve([]))
 const mockUpdate =
   mock<(id: string, data: UpdateCalendarioDTO) => Promise<CalendarioResponseDTO | null>>()
 
@@ -37,6 +40,7 @@ mock.module('@/modules/calendario/repository', () => ({
     findAll: () => [],
     findById: mockFindById,
     findBySemestre: mockFindBySemestre,
+    findOverlapping: mockFindOverlapping,
     update: mockUpdate,
   },
 }))

@@ -20,6 +20,11 @@ export interface CalendarioRepoMethods {
   findAll(): Promise<CalendarioResponseDTO[]>
   findById(id: string): Promise<CalendarioResponseDTO | null>
   findBySemestre(semestre: string): Promise<CalendarioResponseDTO | null>
+  findOverlapping(
+    dataInicio: string,
+    dataFim: string,
+    excludeId?: string,
+  ): Promise<CalendarioResponseDTO[]>
   update(id: string, data: UpdateCalendarioDTO): Promise<CalendarioResponseDTO | null>
 }
 
@@ -31,6 +36,7 @@ export abstract class CalendarioService {
     try {
       this.validateDateRange(data.dataInicio, data.dataFim)
       await this.validateSemestreUniqueness(data.semestre, undefined, repo)
+      await this.validateDateOverlap(data.dataInicio, data.dataFim, undefined, repo)
 
       const created = await repo.create({
         dataFim: data.dataFim,
@@ -105,10 +111,11 @@ export abstract class CalendarioService {
       }
 
       if (data.dataInicio !== undefined || data.dataFim !== undefined) {
-        this.validateDateRange(
-          data.dataInicio ?? currentCalendario.dataInicio,
-          data.dataFim ?? currentCalendario.dataFim,
-        )
+        const effectiveDataInicio = data.dataInicio ?? currentCalendario.dataInicio
+        const effectiveDataFim = data.dataFim ?? currentCalendario.dataFim
+
+        this.validateDateRange(effectiveDataInicio, effectiveDataFim)
+        await this.validateDateOverlap(effectiveDataInicio, effectiveDataFim, id, repo)
       }
 
       if (data.dataInicio !== undefined) {
@@ -146,6 +153,33 @@ export abstract class CalendarioService {
   private static throwUpdateError(error: unknown): never {
     console.error('[CalendarioService] update error:', error)
     throw new CalendarioUpdateError()
+  }
+
+  private static async validateDateOverlap(
+    dataInicio: string,
+    dataFim: string,
+    excludeId?: string,
+    repo: CalendarioRepoMethods = CalendarioRepository,
+  ): Promise<void> {
+    const overlapping = await repo.findOverlapping(dataInicio, dataFim, excludeId)
+
+    if (overlapping.length > 0) {
+      throw new AppError(
+        ErrorCode.VALIDATION_ERROR,
+        'Dados inválidos',
+        HttpStatusCode.BAD_REQUEST,
+        [
+          {
+            field: 'dataInicio',
+            message: 'As datas informadas se sobrepõem a um calendário já existente',
+          },
+          {
+            field: 'dataFim',
+            message: 'As datas informadas se sobrepõem a um calendário já existente',
+          },
+        ],
+      )
+    }
   }
 
   private static validateDateRange(dataInicio: string, dataFim: string): void {

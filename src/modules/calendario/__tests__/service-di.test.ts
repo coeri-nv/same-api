@@ -28,6 +28,7 @@ function mock(overrides: Record<string, unknown> = {}) {
     findAll: async () => [R],
     findById: async () => R,
     findBySemestre: async () => null,
+    findOverlapping: async () => [],
     update: async () => R,
     ...overrides,
   }
