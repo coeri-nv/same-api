@@ -4,6 +4,7 @@ import { db } from '@/database/client'
 import { AppError } from '@/errors/AppError'
 import { ErrorCode } from '@/errors/error-codes'
 import { HttpStatusCode } from '@/errors/http-status-codes'
+import { isProcessing } from '@/modules/health/processing'
 
 const HEALTH_CHECK_INTERVAL_MS = 5_000
 
@@ -29,15 +30,27 @@ async function checkDb(): Promise<DbStatus> {
   return cachedStatus
 }
 
-const ROTAS_PUBLICAS = ['/health', '/docs']
+// Rotas que permanecem acessíveis mesmo durante processamento ou DB offline
+const ROTAS_PUBLICAS = ['/docs', '/health']
 
 export function createDbGuard() {
   return (app: Elysia) =>
     app.onBeforeHandle(async ({ request }) => {
       const pathname = new URL(request.url).pathname
 
+      // Sempre permite /health e /docs
       if (ROTAS_PUBLICAS.some((rota) => pathname.startsWith(rota))) {
         return undefined
+      }
+
+      // Bloqueia requisições enquanto o servidor estiver processando dados
+      if (isProcessing()) {
+        throw new AppError(
+          ErrorCode.IMPORTACAO_CONCORRENTE,
+          'Servidor em processamento de dados. Tente novamente em instantes.',
+          HttpStatusCode.SERVICE_UNAVAILABLE,
+          null,
+        )
       }
 
       const status = await checkDb()

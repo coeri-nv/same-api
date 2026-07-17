@@ -1,0 +1,549 @@
+import { eq } from 'drizzle-orm'
+import * as XLSX from 'xlsx'
+
+import { db } from '@/database/client'
+import {
+  curso as cursoTable,
+  estudante as estudanteTable,
+  importReportError as importReportErrorTable,
+  importReport as importReportTable,
+  matricula as matriculaTable,
+} from '@/database/schema'
+import { clearProcessing, setProcessing } from '@/modules/health/processing'
+import { sanitizeString } from '@/validation/sanitize'
+
+import type {
+  CreateImportReportDTO,
+  CreateImportReportErrorDTO,
+  UpdateImportReportDTO,
+  XLSXRow,
+} from './dtos'
+
+import { COLUNAS_OBRIGATORIAS } from './dtos'
+import {
+  ImportacaoArquivoInvalidoError,
+  ImportacaoColunasInvalidasError,
+  ImportacaoConcorrenteError,
+  ImportacaoReportError,
+} from './errors'
+
+// ---------------------------------------------------------------------------
+// Tipos
+// ---------------------------------------------------------------------------
+
+interface CursoCache {
+  id: string
+  matrizVinculo: number
+  nome: string
+  prazoIntegralizacaoSemestres: number
+  prazoLimiteIntegralizacaoSemestres: number
+}
+
+interface DadosLinha {
+  atividadeComplementar: boolean
+  celular: null | string
+  codigoMatricula: string
+  dataIngresso: string
+  dataProvavelConclusao: string
+  email: string
+  estagio: boolean
+  integralizacaoPorcentagemDisciplinas: number
+  nome: string
+  nomeSocial: null | string
+  periodoAtual: number
+  periodoEntrada: string
+  situacao: string
+  tcc: boolean
+  ultimaModificacaoStatus: Date | null
+}
+
+interface ErroLinha {
+  column: null | string
+  error: string
+  registration: null | string
+  rowNumber: number
+  studentName: null | string
+  value: null | string
+}
+
+type TxClient = Parameters<Parameters<typeof db.transaction>[0]>[0]
+
+// ---------------------------------------------------------------------------
+// Import Report Repository (inline)
+// ---------------------------------------------------------------------------
+
+const ImportReportRepository = {
+  async addManyErrors(data: CreateImportReportErrorDTO[]) {
+    if (data.length === 0) return
+    await db.insert(importReportErrorTable).values(data)
+  },
+
+  async create(data: CreateImportReportDTO) {
+    const [created] = await db.insert(importReportTable).values(data).returning()
+    return created ?? null
+  },
+
+  async update(id: string, data: UpdateImportReportDTO) {
+    const [updated] = await db
+      .update(importReportTable)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(importReportTable.id, id))
+      .returning()
+
+    return updated ?? null
+  },
+}
+
+// ---------------------------------------------------------------------------
+// Service
+// ---------------------------------------------------------------------------
+
+let importacaoEmAndamento = false
+
+export abstract class ImportacaoMatriculaService {
+  /**
+   * Executa a importação completa de matrículas a partir de um arquivo XLSX.
+   *
+   * Fluxo:
+   * 1. Parse e validação estrutural do XLSX (fora de transação)
+   * 2. Criação do relatório de importação (fora de transação)
+   * 3. Operações de dados em transação: exclusão de registros antigos +
+   *    processamento linha a linha com criação de cursos/estudantes/matrículas
+   * 4. Atualização final do relatório com contagens e erros
+   *
+   * Durante toda a execução o servidor fica em modo de processamento,
+   * com /health retornando 503 e as demais rotas bloqueadas pelo db-guard.
+   */
+  static async importar(buffer: ArrayBuffer, filename: string) {
+    // --- Prevenção de concorrência ---
+    if (importacaoEmAndamento) {
+      throw new ImportacaoConcorrenteError()
+    }
+    importacaoEmAndamento = true
+
+    setProcessing(`Importação de matrículas: ${filename}`)
+
+    let reportId: null | string = null
+    const startTime = Date.now()
+    const erros: ErroLinha[] = []
+
+    try {
+      // --- 1. Parse do XLSX ---
+      const workbook = XLSX.read(buffer, { type: 'array' })
+      const sheetName = workbook.SheetNames[0]
+
+      if (!sheetName) {
+        throw new ImportacaoArquivoInvalidoError('O arquivo XLSX não contém nenhuma planilha')
+      }
+
+      const sheet = workbook.Sheets[sheetName]
+      const rawData = XLSX.utils.sheet_to_json<XLSXRow>(sheet, { defval: '' })
+
+      if (rawData.length === 0) {
+        throw new ImportacaoArquivoInvalidoError('O arquivo XLSX não contém nenhuma linha de dados')
+      }
+
+      // --- 2. Validação de colunas ---
+      const colunasArquivo = new Set(
+        Object.keys(rawData[0] as object).map((k) => k.trim().toLowerCase()),
+      )
+
+      const colunasFaltantes = COLUNAS_OBRIGATORIAS.filter(
+        (col) => !colunasArquivo.has(col.toLowerCase()),
+      )
+
+      const colunasReconhecidas = new Set(COLUNAS_OBRIGATORIAS.map((c) => c.toLowerCase()))
+      const colunasExtras = [...colunasArquivo].filter((col) => !colunasReconhecidas.has(col))
+
+      if (colunasFaltantes.length > 0 || colunasExtras.length > 0) {
+        throw new ImportacaoColunasInvalidasError(colunasFaltantes, colunasExtras)
+      }
+
+      // --- 3. Criar relatório de importação ---
+      const report = await ImportReportRepository.create({ filename })
+
+      if (!report) {
+        throw new ImportacaoReportError()
+      }
+
+      reportId = report.id
+
+      // --- 4. Carregar cursos existentes (preservados) ---
+      const cursosExistentes = await db.select().from(cursoTable)
+      const cursoCache = new Map<string, CursoCache>()
+      for (const c of cursosExistentes) {
+        const key = `${c.nome.toLowerCase().trim()}|${c.matrizVinculo}`
+        cursoCache.set(key, {
+          id: c.id,
+          matrizVinculo: c.matrizVinculo,
+          nome: c.nome,
+          prazoIntegralizacaoSemestres: c.prazoIntegralizacaoSemestres,
+          prazoLimiteIntegralizacaoSemestres: c.prazoLimiteIntegralizacaoSemestres,
+        })
+      }
+
+      // --- 5. Transação de dados ---
+      let successRows = 0
+      let processedRows = 0
+
+      await db.transaction(async (tx) => {
+        // Remove registros antigos (FK cascade cuida das matrículas)
+        await tx.delete(matriculaTable)
+        await tx.delete(estudanteTable)
+
+        // Processa cada linha
+        for (let i = 0; i < rawData.length; i++) {
+          const row = rawData[i]
+          const rowNumber = i + 2 // +2 = header + first data row
+
+          try {
+            const ok = await this.processarLinha(tx, row, rowNumber, cursoCache)
+
+            if (ok) {
+              successRows++
+            }
+
+            processedRows++
+
+            // Atualiza contagem no relatório a cada 50 linhas
+            if (processedRows % 50 === 0) {
+              await ImportReportRepository.update(reportId as string, {
+                processedRows,
+              })
+            }
+          } catch (error) {
+            // Erro inesperado na linha → registra e continua
+            processedRows++
+            const errorMessage = error instanceof Error ? error.message : String(error)
+
+            erros.push({
+              column: null,
+              error: errorMessage,
+              registration: row.matricula?.trim() ?? null,
+              rowNumber,
+              studentName: row.nome_estudante?.trim() ?? null,
+              value: null,
+            })
+
+            console.error(
+              `[Importacao] Erro na linha ${rowNumber} (${row.nome_estudante ?? 'N/A'}):`,
+              errorMessage,
+            )
+          }
+        }
+      })
+
+      // --- 6. Persistir erros e finalizar relatório ---
+      const durationMs = Date.now() - startTime
+
+      await ImportReportRepository.addManyErrors(
+        erros.map((e) => ({
+          column: e.column,
+          error: e.error,
+          registration: e.registration,
+          reportId: reportId as string,
+          rowNumber: e.rowNumber,
+          studentName: e.studentName,
+          value: e.value,
+        })),
+      )
+
+      // A transação foi concluída → status 'success' mesmo com erros de linha
+      await ImportReportRepository.update(reportId, {
+        durationMs,
+        failedRows: erros.length,
+        finishedAt: new Date(),
+        processedRows,
+        status: 'success',
+        successRows,
+        totalRows: rawData.length,
+      })
+
+      return {
+        durationMs,
+        filename,
+        processedRows,
+        reportId,
+        status: 'success',
+        successRows,
+        totalRows: rawData.length,
+      }
+    } catch (error) {
+      // Erro fatal — a transação já foi revertida (rollback automático)
+      // Os dados estão de volta ao estado anterior à importação.
+      if (reportId) {
+        const durationMs = Date.now() - startTime
+        const errorMessage = error instanceof Error ? error.message : String(error)
+
+        // Persiste erros de linha mesmo em caso de falha fatal
+        await ImportReportRepository.addManyErrors(
+          erros.map((e) => ({
+            column: e.column,
+            error: e.error,
+            registration: e.registration,
+            reportId: reportId as string,
+            rowNumber: e.rowNumber,
+            studentName: e.studentName,
+            value: e.value,
+          })),
+        )
+
+        await ImportReportRepository.update(reportId, {
+          durationMs,
+          errorMessage,
+          failedRows: erros.length,
+          finishedAt: new Date(),
+          status: 'failed',
+        }).catch((updateError) => {
+          console.error('[Importacao] Erro ao atualizar relatório após falha:', updateError)
+        })
+      }
+
+      throw error
+    } finally {
+      importacaoEmAndamento = false
+      clearProcessing()
+      console.log(`[Importacao] Finalizada: ${filename} (${Date.now() - startTime}ms)`)
+    }
+  }
+
+  // -----------------------------------------------------------------------
+  // Processamento de uma única linha (dentro da transação)
+  // -----------------------------------------------------------------------
+
+  private static extrairDadosLinha(row: XLSXRow): DadosLinha {
+    const nome = sanitizeString(row.nome_estudante ?? '')
+    const email = (row.email_institucional ?? '').toLowerCase().trim()
+    const codigoMatricula = (row.matricula ?? '').trim()
+    const dataIngresso = (row.data_de_ingresso ?? '').trim()
+    const periodoEntrada = (row.periodo_entrada ?? '').trim()
+    const dataProvavelConclusao = (row.data_provavel_conclusao ?? '').trim()
+    const situacao = sanitizeString(row.situacao ?? 'Em curso')
+
+    if (!nome) {
+      throw new Error('Nome do estudante é obrigatório')
+    }
+
+    if (!email || !email.includes('@')) {
+      throw new Error(`Email institucional inválido: "${row.email_institucional}"`)
+    }
+
+    if (!codigoMatricula) {
+      throw new Error('Matrícula (código) é obrigatório')
+    }
+
+    if (!dataIngresso) {
+      throw new Error('Data de ingresso é obrigatória')
+    }
+
+    if (!periodoEntrada) {
+      throw new Error('Período de entrada é obrigatório')
+    }
+
+    if (!dataProvavelConclusao) {
+      throw new Error('Data provável de conclusão é obrigatória')
+    }
+
+    // Booleanos
+    const toBoolean = (val: string | undefined): boolean => {
+      if (!val) return false
+      const v = val.toString().toLowerCase().trim()
+      return ['1', 's', 'sim', 'true', 'y', 'yes'].includes(v)
+    }
+
+    const atividadeComplementar = toBoolean(row.atividade_complementar)
+    const estagio = toBoolean(row.estagio)
+    const tcc = toBoolean(row.tcc)
+
+    // Integralização
+    const integralizacaoStr = (row.integralizacao_porcentagem_disciplinas ?? '0')
+      .replace(',', '.')
+      .trim()
+    const integralizacao = Number.parseFloat(integralizacaoStr)
+
+    if (Number.isNaN(integralizacao) || integralizacao < 0 || integralizacao > 100) {
+      throw new Error(
+        `Porcentagem de integralização inválida: "${row.integralizacao_porcentagem_disciplinas}"`,
+      )
+    }
+
+    const periodoAtual = Number.parseInt(row.periodo_atual ?? '1', 10)
+    if (Number.isNaN(periodoAtual) || periodoAtual < 1) {
+      throw new Error(`Período atual inválido: "${row.periodo_atual}"`)
+    }
+
+    const celular = (row.celular ?? '').trim() || null
+    const nomeSocial = (row.nome_social ?? '').trim() || null
+
+    let ultimaModificacaoStatus: Date | null = null
+    if (row.ultima_modificacao_status) {
+      const parsed = new Date(row.ultima_modificacao_status)
+      if (!Number.isNaN(parsed.getTime())) {
+        ultimaModificacaoStatus = parsed
+      }
+    }
+
+    return {
+      atividadeComplementar,
+      celular,
+      codigoMatricula,
+      dataIngresso,
+      dataProvavelConclusao,
+      email,
+      estagio,
+      integralizacaoPorcentagemDisciplinas: integralizacao,
+      nome,
+      nomeSocial,
+      periodoAtual,
+      periodoEntrada,
+      situacao,
+      tcc,
+      ultimaModificacaoStatus,
+    }
+  }
+
+  // -----------------------------------------------------------------------
+  // Extração e validação de dados da linha
+  // -----------------------------------------------------------------------
+
+  private static inferirPrazoIntegralizacao(nomeCurso: string): number {
+    const nome = nomeCurso
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+
+    if (nome.includes('medicina')) return 12
+
+    const cursos10Semestres = [
+      'direito',
+      'engenharia civil',
+      'engenharia eletrica',
+      'engenharia mecanica',
+      'engenharia de producao',
+      'engenharia quimica',
+      'arquitetura',
+      'psicologia',
+      'farmacia',
+      'odontologia',
+      'veterinaria',
+    ]
+    if (cursos10Semestres.some((c) => nome.includes(c))) return 10
+
+    const cursos4Semestres = [
+      'analise e desenvolvimento de sistemas',
+      'gestao de rh',
+      'gestao financeira',
+      'logistica',
+      'marketing',
+      'processos gerenciais',
+      'tecnologo',
+    ]
+    if (cursos4Semestres.some((c) => nome.includes(c))) return 4
+
+    return 8
+  }
+
+  // -----------------------------------------------------------------------
+  // Inferência de prazo de integralização
+  // -----------------------------------------------------------------------
+
+  private static async processarLinha(
+    tx: TxClient,
+    row: XLSXRow,
+    rowNumber: number,
+    cursoCache: Map<string, CursoCache>,
+  ): Promise<boolean> {
+    // Extrair dados da linha (lança erro se inválido)
+    const dados = this.extrairDadosLinha(row)
+
+    // --- Curso: buscar existente ou criar ---
+    const cursoNome = sanitizeString(row.curso ?? '')
+      .toLowerCase()
+      .trim()
+    const matrizVinculo = Number(row.matriz_de_vinculo ?? '0')
+
+    if (!cursoNome || !matrizVinculo || matrizVinculo < 1) {
+      // Erros de validação são registrados como exceções para o caller tratar
+      throw new Error(
+        `Nome do curso ou matriz de vínculo inválidos: curso="${row.curso}", matriz="${row.matriz_de_vinculo}"`,
+      )
+    }
+
+    const cursoKey = `${cursoNome}|${matrizVinculo}`
+    let curso = cursoCache.get(cursoKey)
+
+    if (!curso) {
+      // Cria o curso dentro da transação
+      const prazoIntegralizacao = this.inferirPrazoIntegralizacao(cursoNome)
+      const prazoLimite = prazoIntegralizacao + 4
+
+      const [novoCurso] = await tx
+        .insert(cursoTable)
+        .values({
+          matrizVinculo,
+          nome: row.curso ?? '',
+          prazoIntegralizacaoSemestres: prazoIntegralizacao,
+          prazoLimiteIntegralizacaoSemestres: prazoLimite,
+        })
+        .returning()
+
+      if (!novoCurso) {
+        throw new Error(`Falha ao criar curso "${row.curso}" no banco`)
+      }
+
+      curso = {
+        id: novoCurso.id,
+        matrizVinculo: novoCurso.matrizVinculo,
+        nome: novoCurso.nome,
+        prazoIntegralizacaoSemestres: novoCurso.prazoIntegralizacaoSemestres,
+        prazoLimiteIntegralizacaoSemestres: novoCurso.prazoLimiteIntegralizacaoSemestres,
+      }
+      cursoCache.set(cursoKey, curso)
+
+      console.log(
+        `[Importacao] Curso criado automaticamente: ${novoCurso.nome} (matriz ${novoCurso.matrizVinculo})`,
+      )
+    }
+
+    // --- Estudante: criar dentro da transação ---
+    const [novoEstudante] = await tx
+      .insert(estudanteTable)
+      .values({
+        celular: dados.celular,
+        email: dados.email,
+        nome: dados.nome,
+        nomeSocial: dados.nomeSocial,
+      })
+      .returning()
+
+    if (!novoEstudante) {
+      throw new Error('Falha ao criar estudante no banco')
+    }
+
+    // --- Matrícula: criar dentro da transação ---
+    const [novaMatricula] = await tx
+      .insert(matriculaTable)
+      .values({
+        atividadeComplementar: dados.atividadeComplementar,
+        codigoMatricula: dados.codigoMatricula,
+        cursoId: curso.id,
+        dataIngresso: dados.dataIngresso,
+        dataProvavelConclusao: dados.dataProvavelConclusao,
+        estagio: dados.estagio,
+        estudanteId: novoEstudante.id,
+        integralizacaoPorcentagemDisciplinas: dados.integralizacaoPorcentagemDisciplinas,
+        periodoAtual: dados.periodoAtual,
+        periodoEntrada: dados.periodoEntrada,
+        situacao: dados.situacao,
+        tcc: dados.tcc,
+        ultimaModificacaoStatus: dados.ultimaModificacaoStatus,
+      })
+      .returning()
+
+    if (!novaMatricula) {
+      throw new Error('Falha ao criar matrícula no banco')
+    }
+
+    return true
+  }
+}

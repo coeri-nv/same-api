@@ -2,6 +2,9 @@ import { Elysia, t } from 'elysia'
 
 import { ROUTES } from '@/constants/routes'
 import { db } from '@/database/client'
+import { HttpStatusCode } from '@/errors/http-status-codes'
+
+import { getProcessingInfo } from './processing'
 
 const startTime = Date.now()
 
@@ -11,6 +14,22 @@ export const healthRoutes = new Elysia({ prefix: ROUTES.health }).get(
     const uptime = Math.floor((Date.now() - startTime) / 1000)
     const timestamp = new Date().toISOString()
 
+    // Verifica processamento de dados primeiro (tem precedência sobre DB)
+    const processing = getProcessingInfo()
+    if (processing.isProcessing) {
+      set.status = HttpStatusCode.SERVICE_UNAVAILABLE
+
+      return {
+        message: `🔄 Servidor em processamento: ${processing.description}`,
+        status: 'processing',
+        timestamp,
+        uptime: {
+          formatted: formatUptime(uptime),
+          seconds: uptime,
+        },
+      }
+    }
+
     let dbOk = true
     try {
       await db.execute('SELECT 1')
@@ -19,7 +38,7 @@ export const healthRoutes = new Elysia({ prefix: ROUTES.health }).get(
     }
 
     if (!dbOk) {
-      set.status = 503
+      set.status = HttpStatusCode.SERVICE_UNAVAILABLE
     }
 
     return {
@@ -36,16 +55,21 @@ export const healthRoutes = new Elysia({ prefix: ROUTES.health }).get(
   },
   {
     detail: {
-      description: 'Verifica a saúde da API, conexão com banco de dados, uptime e timestamp.',
+      description:
+        'Verifica a saúde da API, conexão com banco de dados, processamento de dados, uptime e timestamp.',
       summary: 'Verificar saúde da API',
     },
     response: t.Object({
       message: t.String({
         description: 'Mensagem de status da API',
-        examples: ['🏥 API está saudável e pronta para ser acionada!'],
+        examples: [
+          '🏥 API está saudável e pronta para ser acionada!',
+          '❌ Banco de dados indisponível',
+          '🔄 Servidor em processamento: seed de dados',
+        ],
       }),
       status: t.String({
-        description: 'Status da API (ok | error)',
+        description: 'Status da API (ok | error | processing)',
         examples: ['ok'],
       }),
       timestamp: t.String({

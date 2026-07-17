@@ -8,6 +8,7 @@ import { calendarioRoutes } from '@/modules/calendario'
 import { cursoRoutes } from '@/modules/curso'
 import { estudanteRoutes } from '@/modules/estudante'
 import { healthRoutes } from '@/modules/health'
+import { importacaoMatriculaRoutes } from '@/modules/importacao-matricula'
 import { matriculaRoutes } from '@/modules/matricula'
 import { createDbGuard } from '@/plugins/db-guard'
 import { setupErrorHandler } from '@/plugins/error-handler'
@@ -69,6 +70,7 @@ const app = new Elysia()
   .use(cursoRoutes)
   .use(matriculaRoutes)
   .use(calendarioRoutes)
+  .use(importacaoMatriculaRoutes)
   .listen(env.PORT)
 
 const host = app.server?.hostname
