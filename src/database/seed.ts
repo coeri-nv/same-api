@@ -1,5 +1,7 @@
 import { faker } from '@faker-js/faker/locale/pt_BR'
 
+import { env } from '@/env'
+
 import { closePool, db } from './client'
 import { calendario, curso, estudante, matricula } from './schema'
 
@@ -228,7 +230,21 @@ function generateEstudantes(count: number) {
   }
 
   // Depois gera o restante com faker pt_BR
+  // Proteção contra loop infinito: se após 10× o count de tentativas não
+  // conseguir nomes únicos, para e avisa (pode acontecer com counts muito
+  // altos onde o faker pt_BR começa a colidir muito)
+  const maxAttempts = count * 10
+  let attempts = 0
+
   while (estudantes.length < count) {
+    if (++attempts > maxAttempts) {
+      console.warn(
+        `⚠️  Atingido limite de tentativas para gerar nomes únicos. ` +
+          `Gerados ${estudantes.length}/${count} estudantes.`,
+      )
+      break
+    }
+
     const nome = `${faker.person.firstName()} ${faker.person.lastName()}`
     if (!nomesGerados.has(nome)) {
       nomesGerados.add(nome)
@@ -320,7 +336,14 @@ function generateMatriculas(estudanteIds: string[], cursos: CursoSeedComId[], co
       attempts++
     } while (usedCombinations.has(`${estudanteId}:${cursoId}`) && attempts < 50)
 
-    if (attempts >= 50) break
+    if (attempts >= 50) {
+      console.warn(
+        `⚠️  Combinações estudante+curso esgotadas ou muito fragmentadas. ` +
+          `Geradas ${matriculas.length}/${count} matrículas. ` +
+          `Máximo possível: ~${estudanteIds.length * cursoIds.length}.`,
+      )
+      break
+    }
 
     usedCombinations.add(`${estudanteId}:${cursoId}`)
 
@@ -515,13 +538,122 @@ function gerarMatriculasEmRisco(
 }
 
 // ---------------------------------------------------------------------------
+// Technical limits & validação para dados massivos
+// ---------------------------------------------------------------------------
+//
+// Limites do PostgreSQL:
+//   - Máx. parâmetros por query: 65.535 (wire protocol)
+//     → Com BATCH_SIZE=50 e ~17 colunas na matrícula: 850 params/batch ✅
+//     → Batch máximo seguro sem estourar: floor(65535 / colunas) ≈ 3800 linhas
+//   - Máx. colunas por tabela: 1.600 (limitado pelo tamanho do tuple ~8KB)
+//   - Máx. linhas por INSERT: não há limite explícito (só o de parâmetros)
+//   - Espaço em disco: único limitante real para o volume total de dados
+//
+// Limites do Bun runtime:
+//   - Máx. tamanho de array: 2³²-1 ≈ 4.3 bilhões de elementos
+//   - Máx. string: ~4 GB (pode causar OOM em casos extremos)
+//   - Memória heap padrão: ~4 GB (configurável via --max-old-space-size)
+//
+// Limites da geração de dados do seed:
+//   - TOTAL_MATRICULAS ≤ TOTAL_ESTUDANTES × quant_cursos (12)
+//     Pois a UNIQUE CONSTRAINT (estudante_id, curso_id) impede o mesmo
+//     estudante de ter duas matrículas no mesmo curso.
+//   - Geração de nomes: faker pt_BR tem milhares de combinações de
+//     primeiro + último nome. Acima de ~50.000 o loop pode começar a
+//     desacelerar devido a colisões no Set de nomes únicos.
+//   - Emails únicos garantidos via Set + fallback com uuid.
+// ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// Batch insert helper — evita o erro PostgreSQL "bind message has N parameter formats but 0 parameters"
+// ao inserir muitos registros de uma vez. Divide os dados em lotes (batches) menores.
+// ---------------------------------------------------------------------------
+
+const BATCH_SIZE = 50
+
+/**
+ * Insere dados em lotes para evitar estourar o limite de parâmetros do PostgreSQL.
+ *
+ * O erro "bind message has N parameter formats but 0 parameters" (08P01) ocorre
+ * quando o Drizzle ORM gera uma única instrução INSERT com muitos placeholders
+ * e há inconsistência entre placeholders e parâmetros reais, especialmente com
+ * valores `null` em colunas opcionais (ex: `ultimaModificacaoStatus`).
+ *
+ * Dividindo em lotes menores (ex: 50 registros), cada instrução tem poucos
+ * parâmetros e o problema é evitado.
+ */
+// Necessário usar `any` porque o tipo da tabela Drizzle é complexo e dinâmico
+// Pois o tipo da tabela Drizzle (`PgTableWithColumns`) é genérico e complexo, e o `any`
+// permite passar qualquer schema de tabela sem erros de tipo em um helper genérico.
+async function batchInsert(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  table: any,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  data: any[],
+  batchSize: number = BATCH_SIZE,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+): Promise<any[]> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const allResults: any[] = []
+
+  for (let i = 0; i < data.length; i += batchSize) {
+    const chunk = data.slice(i, i + batchSize)
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const results = (await db.insert(table).values(chunk).returning()) as any[]
+    allResults.push(...results)
+
+    const progress = Math.min(i + batchSize, data.length)
+    process.stdout.write(`\r   🔄 ${progress}/${data.length}`)
+  }
+
+  process.stdout.write('\n')
+  return allResults
+}
+
+// ---------------------------------------------------------------------------
 // Main seed
 // ---------------------------------------------------------------------------
 
-const TOTAL_ESTUDANTES = 300
-const TOTAL_MATRICULAS = 400
+/**
+ * Valor máximo: 3578, Valor mínimo: 0
+ */
+const TOTAL_ESTUDANTES = 250
+/**
+ * Valor máximo: 37246, Valor mínimo: 0
+ */
+const TOTAL_MATRICULAS = 521
 
 async function seed() {
+  // Bloqueia execução em produção para evitar deletar dados reais
+  if (env.NODE_ENV === 'production') {
+    console.error(
+      '\n❌ Seed bloqueado em modo production!\n' +
+        '   Esta operação DELETARIA todos os dados do banco.\n' +
+        `   NODE_ENV atual: ${env.NODE_ENV}\n` +
+        '   Configure NODE_ENV=development ou test no .env para rodar o seed.\n',
+    )
+    await closePool()
+    process.exit(1)
+  }
+
+  // Verifica disponibilidade do banco de dados antes de prosseguir
+  try {
+    await db.execute('SELECT 1')
+    console.log('✅ Conexão com o banco de dados estabelecida')
+  } catch {
+    console.error(
+      '\n❌ Banco de dados indisponível!\n' +
+        '   Não foi possível conectar ao PostgreSQL.\n' +
+        '   Verifique se:\n' +
+        '     1. O servidor PostgreSQL está rodando\n' +
+        '     2. A variável DATABASE_URL no .env está correta\n' +
+        '     3. O banco de dados especificado existe\n' +
+        '     4. As credenciais de acesso são válidas\n',
+    )
+    await closePool()
+    process.exit(1)
+  }
+
   try {
     console.log('🌱 Iniciando seed do banco...\n')
 
@@ -534,15 +666,18 @@ async function seed() {
 
     // Seed Calendarios
     const calendariosData = generateCalendarios()
-    const insertedCalendarios = await db.insert(calendario).values(calendariosData).returning()
+    console.log('📅 Inserindo calendários...')
+    const insertedCalendarios = await batchInsert(calendario, calendariosData)
 
     // Seed Cursos
     const cursosData = generateCursos()
-    const insertedCursos = await db.insert(curso).values(cursosData).returning()
+    console.log('📚 Inserindo cursos...')
+    const insertedCursos = await batchInsert(curso, cursosData)
 
     // Seed Estudantes
     const estudantesData = generateEstudantes(TOTAL_ESTUDANTES)
-    const insertedEstudantes = await db.insert(estudante).values(estudantesData).returning()
+    console.log('👤 Inserindo estudantes...')
+    const insertedEstudantes = await batchInsert(estudante, estudantesData)
 
     // Seed Matriculas
     const estudanteIds = insertedEstudantes.map((e) => e.id)
@@ -553,11 +688,26 @@ async function seed() {
       prazoIntegralizacaoSemestres: c.prazoIntegralizacaoSemestres,
       prazoLimiteIntegralizacaoSemestres: c.prazoLimiteIntegralizacaoSemestres,
     }))
-    const matriculasData = generateMatriculas(estudanteIds, cursosComId, TOTAL_MATRICULAS)
-    const insertedMatriculas = await db.insert(matricula).values(matriculasData).returning()
+
+    // Validação: verifica se TOTAL_MATRICULAS não excede o máximo possível
+    // devido à UNIQUE CONSTRAINT (estudante_id, curso_id)
+    const MAX_MATRICULAS_POSSIVEIS = estudanteIds.length * cursosComId.length
+    const matriculasAlvo = Math.min(TOTAL_MATRICULAS, MAX_MATRICULAS_POSSIVEIS)
+    if (TOTAL_MATRICULAS > MAX_MATRICULAS_POSSIVEIS) {
+      console.warn(
+        `\n ⚠️  TOTAL_MATRICULAS (${TOTAL_MATRICULAS}) excede o máximo de ` +
+          `${MAX_MATRICULAS_POSSIVEIS} (${estudanteIds.length} estudantes × ` +
+          `${cursosComId.length} cursos) devido à UNIQUE CONSTRAINT.\n` +
+          `   O seed vai gerar ${matriculasAlvo} matrículas (capped automaticamente).\n`,
+      )
+    }
+
+    const matriculasData = generateMatriculas(estudanteIds, cursosComId, matriculasAlvo)
+    console.log('📝 Inserindo matrículas...')
+    const insertedMatriculas = await batchInsert(matricula, matriculasData)
 
     // Resumo
-    console.log('📊 Resumo:')
+    console.log('\n📊 Resumo:')
     console.log(`   Calendários: ${insertedCalendarios.length}/${calendariosData.length}`)
     console.log(`   Cursos:      ${insertedCursos.length}/${cursosData.length}`)
     console.log(`   Estudantes:  ${insertedEstudantes.length}/${TOTAL_ESTUDANTES}`)
@@ -571,7 +721,7 @@ async function seed() {
     await closePool()
     process.exit(0)
   } catch (error) {
-    console.error('❌ Erro no seed:', error)
+    console.error('\n❌ Erro no seed:', error)
     await closePool()
     process.exit(1)
   }
