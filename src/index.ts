@@ -13,6 +13,9 @@ import { matriculaRoutes } from '@/modules/matricula'
 import { createDbGuard } from '@/plugins/db-guard'
 import { setupErrorHandler } from '@/plugins/error-handler'
 import { createRateLimiter } from '@/plugins/rate-limiter'
+import { ensureBunPackageManager } from '@/utils/check-package-manager'
+
+ensureBunPackageManager()
 
 const app = new Elysia()
   .use(
