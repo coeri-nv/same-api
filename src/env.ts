@@ -9,7 +9,7 @@ const schemaDescriptions: Record<string, string> = {
 const envSchema = z.object({
   DATABASE_URL: z.url().describe(schemaDescriptions.DATABASE_URL),
   NODE_ENV: z.enum(['development', 'production', 'test']).describe(schemaDescriptions.NODE_ENV),
-  PORT: z.coerce.number().default(3000).describe(schemaDescriptions.PORT),
+  PORT: z.coerce.number().default(3001).describe(schemaDescriptions.PORT),
 })
 
 type Env = z.infer<typeof envSchema>
