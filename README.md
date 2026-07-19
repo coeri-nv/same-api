@@ -42,18 +42,19 @@
 
 <div align="center">
 
-| Camada           | Tecnologia                                                                                                        | Propósito                                                               |
-| :--------------- | :---------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------- |
-| ⚡ **Runtime**   | [Bun](https://bun.sh) ≥ 1.3.14                                                                                    | Runtime JavaScript ultrarrápido (bundler, test runner, package manager) |
-| 🖥️ **Framework** | [Elysia](https://elysiajs.com) 1.4                                                                                | Framework web performático com tipo seguro para Bun                     |
-| 📘 **Linguagem** | [TypeScript](https://www.typescriptlang.org) — Strict mode                                                        | Tipagem estática rigorosa com `verbatimModuleSyntax`                    |
-| 🗄️ **Banco**     | [PostgreSQL](https://www.postgresql.org) + [Drizzle ORM](https://orm.drizzle.team)                                | ORM type-safe com esquemas gerados do banco                             |
-| 📐 **Schemas**   | [TypeBox](https://github.com/sinclairzx81/typebox) + [Drizzle-TypeBox](https://github.com/neimad/drizzle-typebox) | Schemas de validação e documentação em um único lugar                   |
-| 📊 **Docs**      | [@elysiajs/openapi](https://github.com/elysiajs/elysia-openapi)                                                   | Documentação OpenAPI 3.1 automática com Swagger UI                      |
-| 📋 **Planilhas** | [xlsx](https://github.com/SheetJS/sheetjs)                                                                        | Leitura e processamento de arquivos `.xlsx`                             |
-| 🧪 **Seed**      | [@faker-js/faker](https://fakerjs.dev) (pt_BR)                                                                    | Geração de dados realistas brasileiros                                  |
-| ✅ **Qualidade** | [ESLint](https://eslint.org) + [Prettier](https://prettier.io)                                                    | Código consistente e sem erros                                          |
-| 🔐 **IDs**       | [UUID v7](https://github.com/uuidjs/uuid)                                                                         | Identificadores únicos ordenáveis por tempo                             |
+| Camada                     | Tecnologia                                                                                                        | Propósito                                                               |
+| :------------------------- | :---------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------- |
+| ⚡ **Runtime**             | [Bun](https://bun.sh) ≥ 1.3.14                                                                                    | Runtime JavaScript ultrarrápido (bundler, test runner, package manager) |
+| 🖥️ **Framework**           | [Elysia](https://elysiajs.com) 1.4                                                                                | Framework web performático com tipo seguro para Bun                     |
+| 📘 **Linguagem**           | [TypeScript](https://www.typescriptlang.org) — Strict mode                                                        | Tipagem estática rigorosa com `verbatimModuleSyntax`                    |
+| 🗄️ **Banco**               | [PostgreSQL](https://www.postgresql.org) + [Drizzle ORM](https://orm.drizzle.team)                                | ORM type-safe com esquemas gerados do banco                             |
+| 📐 **Schemas**             | [TypeBox](https://github.com/sinclairzx81/typebox) + [Drizzle-TypeBox](https://github.com/neimad/drizzle-typebox) | Schemas de validação e documentação em um único lugar                   |
+| 📊 **Docs**                | [@elysiajs/openapi](https://github.com/elysiajs/elysia-openapi)                                                   | Documentação OpenAPI 3.1 automática com Swagger UI                      |
+| 📋 **Planilhas**           | [xlsx](https://github.com/SheetJS/sheetjs)                                                                        | Leitura e processamento de arquivos `.xlsx`                             |
+| 🧪 **Seed**                | [@faker-js/faker](https://fakerjs.dev) (pt_BR)                                                                    | Geração de dados realistas brasileiros                                  |
+| ✅ **Qualidade**           | [ESLint](https://eslint.org) + [Prettier](https://prettier.io)                                                    | Código consistente e sem erros                                          |
+| 🔐 **IDs**                 | [UUID v7](https://github.com/uuidjs/uuid)                                                                         | Identificadores únicos ordenáveis por tempo                             |
+| 🔄 **Gestão de Processos** | [PM2](https://pm2.io) 7.0                                                                                         | Gerenciamento de processos em produção com auto-restart e logs          |
 
 </div>
 
@@ -78,6 +79,11 @@ same-api/
 │   ├── validation/         # Schemas Drizzle-TypeBox, sanitize, validadores
 │   └── utils/              # Utilitários (check-package-manager)
 ├── scripts/                # Scripts auxiliares
+│   ├── check-package-manager.js  # Verificação do gerenciador de pacotes
+│   ├── pm2-setup.sh        #   Deploy completo: verifica ferramentas, .env, build e start
+│   ├── update.sh           #   Atualização: git pull, deps, db:push, build e restart
+│   └── uninstall.sh        #   Remove app do PM2 e limpa artefatos de produção
+├── ecosystem.config.js     # Configuração do PM2 para produção
 ├── drizzle.config.ts       # Configuração Drizzle Kit
 ├── eslint.config.mts       # Configuração ESLint flat
 └── tsconfig.json           # TypeScript strict
@@ -269,11 +275,297 @@ bun run db:seed
 # Modo desenvolvimento (com hot reload)
 bun run dev
 
-# Modo produção
+# Modo produção (comando único)
 bun run start
 ```
 
 Acesse: **<http://localhost:3001>**
+
+### 5. Produção com PM2 (gerenciamento de processos)
+
+Para ambientes de produção reais, utilize o **PM2** para manter a aplicação sempre online com restart automático, logs e monitoramento.
+
+#### 🚀 Script automático de deploy (recomendado)
+
+O **`pm2-setup`** é um script interativo que faz tudo em um comando:
+
+```bash
+bash scripts/pm2-setup.sh
+```
+
+**O que ele verifica:**
+
+| Ferramenta         | Obrigatória | Se faltar                                          |
+| :----------------- | :---------- | :------------------------------------------------- |
+| **Git**            | ✅          | Mostra link para download e comando brew/apt       |
+| **Bun** ≥ 1.3.14   | ✅          | Mostra link para instalação, comando curl          |
+| **PM2** 7+         | ✅          | Instala automaticamente via npm                    |
+| **PostgreSQL CLI** | ❌          | Avisa que é opcional, mostra comando para instalar |
+| **Node.js**        | ❌          | Aviso informativo (npm do PM2 pode precisar)       |
+
+**Validações adicionais:**
+
+- Verifica se o `.env` existe com `DATABASE_URL` válida
+- Detecta valores placeholder (`senha`, `CHANGE_ME`)
+- Testa conexão com o PostgreSQL via `pg_isready`
+- Cria diretório `logs/`
+- Executa `bun install`, `bun run build`
+- Inicia no PM2 e salva o dump
+- Faz health check via HTTP ao final
+- Mostra resumo com URLs e comandos úteis
+
+#### Passo a passo manual — setup
+
+```bash
+# 1. Instale o PM2 globalmente (se não tiver)
+npm install -g pm2
+
+# 2. Faça o build de produção
+bun run build
+
+# 3. Inicie no PM2
+pm2 start ecosystem.config.js
+
+# 4. Salve a lista de processos para restart automático
+pm2 save
+```
+
+> 💡 **Dica:** Para restart automático ao ligar o servidor:
+>
+> - **Linux/Mac:** execute `pm2 startup` e siga as instruções geradas
+> - **Windows:** veja o guia completo abaixo
+
+### 🪟 Guia completo — PM2 iniciar junto com o Windows
+
+Após o deploy inicial (`bash scripts/pm2-setup.sh`), siga estes passos para que o PM2 inicie automaticamente ao ligar o computador.
+
+#### 📌 Pré-requisito: verifique o PATH do PM2
+
+Antes de escolher qualquer opção, confirme que o PM2 está acessível pelo terminal:
+
+```bash
+where pm2
+```
+
+Deve retornar algo como:
+
+```
+C:\Users\SEU_USUARIO\AppData\Roaming\npm\pm2
+C:\Users\SEU_USUARIO\AppData\Roaming\npm\pm2.cmd
+```
+
+Se não aparecer, reinstale globalmente:
+
+```bash
+npm install -g pm2
+```
+
+Depois feche e reabra o terminal e teste novamente.
+
+---
+
+#### Opção 1 — Atalho na pasta de Inicialização (recomendada)
+
+Essa é a opção mais simples e confiável — funciona no contexto do **seu usuário**, então encontra o dump do PM2 sem problemas.
+
+**Passo 1 — Salve a lista de processos no PM2**
+
+```bash
+pm2 save
+```
+
+Isso gera o arquivo `dump.pm2` em `%USERPROFILE%\.pm2\dump.pm2` com a lista de processos que serão restaurados.
+
+**Passo 2 — Abra a pasta de Inicialização**
+
+Pressione `Win + R`, digite `shell:startup` e pressione Enter. A pasta será algo como:
+
+```
+C:\Users\SEU_USUARIO\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup
+```
+
+**Passo 3 — Crie o arquivo de inicialização**
+
+Dentro dessa pasta, crie um arquivo chamado `pm2-start.bat` com o seguinte conteúdo:
+
+```batch
+@echo off
+pm2 resurrect
+```
+
+> 💡 **Como criar:** Abra o Bloco de Notas, cole o conteúdo acima, vá em Arquivo → Salvar como, escolha "Todos os arquivos" e salve como `pm2-start.bat` na pasta de Inicialização.
+
+**Passo 4 — Teste**
+
+Faça logoff/logon ou reinicie o Windows. O PM2 deve restaurar automaticamente o processo. Verifique:
+
+```bash
+pm2 status
+```
+
+---
+
+#### Opção 2 — Tarefa agendada (para servidores)
+
+Essa opção funciona mesmo sem ninguém fazer login no Windows — ideal para servidores dedicados.
+
+> ⚠️ **Atenção:** A tarefa roda como usuário `SYSTEM`, que tem um perfil diferente do seu. O dump do PM2 precisa estar acessível para esse usuário. Siga os passos com cuidado.
+
+**Passo 1 — Salve o dump (já como SYSTEM)**
+
+Abra o **PowerShell como Administrador** e execute:
+
+```powershell
+# Salva o dump como SYSTEM para garantir que a tarefa o encontre
+psexec -i -s pm2 save
+```
+
+> Se não tiver `psexec`, faça manualmente como **Administrador**:
+>
+> ```cmd
+> :: 1. Salve o dump como seu usuário (cmd normal)
+> pm2 save
+>
+> :: 2. Crie o diretório .pm2 no perfil do SYSTEM (cmd como Administrador)
+> mkdir "C:\Windows\System32\config\systemprofile\.pm2" 2>nul
+>
+> :: 3. Copie o dump do seu perfil para o perfil do SYSTEM
+> copy "%USERPROFILE%\.pm2\dump.pm2" "C:\Windows\System32\config\systemprofile\.pm2\dump.pm2"
+> ```
+
+**Passo 2 — Crie a tarefa**
+
+Ainda no **PowerShell como Administrador**, execute:
+
+```powershell
+$action = New-ScheduledTaskAction -Execute "cmd.exe" -Argument "/c pm2 resurrect"
+$trigger = New-ScheduledTaskTrigger -AtStartup
+$principal = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount -RunLevel Highest
+Register-ScheduledTask -TaskName "PM2-Resurrect" -Action $action -Trigger $trigger -Principal $principal -Description "Restaura processos do PM2 na inicialização do Windows"
+```
+
+**Passo 3 — Verifique e teste**
+
+```powershell
+Get-ScheduledTask -TaskName "PM2-Resurrect" | Format-List
+```
+
+Reinicie o Windows. O PM2 deve restaurar o processo automaticamente.
+
+---
+
+#### Opção 3 — Usar `pm2 startup` (automático)
+
+O PM2 tem um comando nativo que instala um serviço Windows automaticamente:
+
+```bash
+pm2 startup
+```
+
+> ⚠️ **Requer Administrador.** Esse comando abre um instalador de serviço Windows — pode abrir uma janela MSI ou solicitar permissão do UAC. Siga as instruções exibidas no terminal.
+
+Após concluir, teste com:
+
+```bash
+pm2 status
+```
+
+---
+
+#### 🔍 Como verificar se funcionou
+
+Após reiniciar o computador (ou fazer logoff/logon):
+
+```bash
+# Lista os processos ativos do PM2
+pm2 status
+
+# Verifica se a API está respondendo
+curl http://localhost:3001/health
+# Ou abra http://localhost:3001/health no navegador
+```
+
+Se o status mostrar o processo `same-api` como `online` e o health check retornar `OK`, a configuração está funcionando. ✅
+
+---
+
+## 🔄 PM2 — Gerenciamento de Processos
+
+A aplicação inclui configuração pronta para o **PM2 7.0+**, um gerenciador de processos para produção com:
+
+| Recurso              | Configuração                                        |
+| :------------------- | :-------------------------------------------------- |
+| 🔄 Auto-restart      | Reinicia automaticamente se cair                    |
+| 🧠 Limite de memória | Reinicia se exceder **500 MB**                      |
+| 📝 Logs rotacionados | `logs/err.log`, `logs/out.log`, `logs/combined.log` |
+| ⏱️ Timeout graceful  | Aguarda **10s** para conexão, **5s** para desligar  |
+| 🔄 Tentativas        | Até **10 tentativas** com **5s** de intervalo       |
+
+### Comandos PM2
+
+```bash
+# Gerenciamento básico
+bun run pm2:start        # Build + iniciar no PM2
+bun run pm2:stop         # Parar a aplicação
+bun run pm2:restart      # Build + reiniciar
+bun run pm2:delete       # Remover do PM2
+bun run pm2:status       # Status dos processos
+
+# Logs e monitoramento
+bun run pm2:logs         # Logs em tempo real
+bun run pm2:monit        # Monitoramento via terminal
+
+# Persistência
+bun run pm2:save         # Salvar lista de processos
+bun run pm2:startup      # Configurar restart no boot
+
+# Setup completo
+bash scripts/pm2-setup.sh
+```
+
+### Fluxo de atualização em produção
+
+> ⚡ A SAME API utiliza **`drizzle-kit push`** para sincronizar o schema — sem necessidade de gerar ou aplicar arquivos de migração manualmente.
+
+#### 🔄 Script automático de atualização (recomendado)
+
+O **`update`** automatiza o fluxo completo de atualização em produção:
+
+```bash
+bash scripts/update.sh
+
+# Ou via npm:
+bun run pm2:update
+```
+
+**O que ele faz:**
+
+| Etapa                           | Descrição                                                                    |
+| :------------------------------ | :--------------------------------------------------------------------------- |
+| 1. 🔧 **Verificar ferramentas** | Git, Bun e PM2 — mostra exatamente o que falta e como instalar               |
+| 2. 📥 **git pull**              | Verifica mudanças não commitadas antes de prosseguir; mostra últimos commits |
+| 3. 📝 **Verificar .env**        | Confirma que `.env` existe com `DATABASE_URL` configurada                    |
+| 4. 📦 **bun install**           | Atualiza dependências                                                        |
+| 5. 🗄️ **drizzle-kit push**      | Sincroniza schema com o banco                                                |
+| 6. 🏗️ **bun run build**         | Compila produção (testes + typecheck + lint)                                 |
+| 7. 🔄 **pm2 restart**           | Se estava rodando, reinicia; senão, inicia                                   |
+| 8. 🩺 **Health check**          | Aguarda app iniciar e verifica `/health`                                     |
+
+#### Passo a passo manual — atualização
+
+```bash
+# 1. Atualizar o código
+git pull
+
+# 2. Instalar novas dependências (se houver)
+bun install
+
+# 3. Sincronizar schema do banco com Drizzle Push
+bun run db:push
+
+# 4. Build + restart
+bun run pm2:restart
+```
 
 ---
 
@@ -288,26 +580,38 @@ Com o servidor rodando, acesse:
 
 ## 🔧 Scripts Disponíveis
 
-| Script                 | Descrição                                             |
-| :--------------------- | :---------------------------------------------------- |
-| `bun run dev`          | 🚀 Inicia servidor em desenvolvimento com hot reload  |
-| `bun run build`        | 📦 Compila para produção (minificado)                 |
-| `bun run start`        | 🏁 Build + executa em produção                        |
-| `bun run compile`      | 🧩 Compila em binário nativo com Bun                  |
-| `bun test`             | 🧪 Executa todos os testes                            |
-| `bun run coverage`     | 📊 Relatório de cobertura de testes                   |
-| `bun run db:push`      | 📤 Push do schema para o banco                        |
-| `bun run db:generate`  | 📝 Gera migrações                                     |
-| `bun run db:migrate`   | ▶️ Aplica migrações                                   |
-| `bun run db:studio`    | 🖥️ Abre Drizzle Studio (GUI do banco)                 |
-| `bun run db:seed`      | 🌱 Popula banco com dados de exemplo                  |
-| `bun run lint`         | 🔍 Verifica código com ESLint                         |
-| `bun run lint:fix`     | 🔧 Corrige problemas automaticamente                  |
-| `bun run format`       | ✨ Formata código com Prettier                        |
-| `bun run format:check` | ✅ Verifica formatação                                |
-| `bun run check`        | 🏅 Verificação completa (TS + lint + format + testes) |
-| `bun run fix`          | 🛠️ Formata + corrige lint                             |
-| `bun run clean`        | 🧹 Limpa diretório `dist/`                            |
+| Script                  | Descrição                                                   |
+| :---------------------- | :---------------------------------------------------------- |
+| `bun run dev`           | 🚀 Inicia servidor em desenvolvimento com hot reload        |
+| `bun run build`         | 📦 Compila para produção (minificado)                       |
+| `bun run start`         | 🏁 Build + executa em produção                              |
+| `bun run compile`       | 🧩 Compila em binário nativo com Bun                        |
+| `bun test`              | 🧪 Executa todos os testes                                  |
+| `bun run coverage`      | 📊 Relatório de cobertura de testes                         |
+| `bun run db:push`       | 📤 Push do schema para o banco                              |
+| `bun run db:generate`   | 📝 Gera migrações                                           |
+| `bun run db:migrate`    | ▶️ Aplica migrações                                         |
+| `bun run db:studio`     | 🖥️ Abre Drizzle Studio (GUI do banco)                       |
+| `bun run db:seed`       | 🌱 Popula banco com dados de exemplo                        |
+| `bun run lint`          | 🔍 Verifica código com ESLint                               |
+| `bun run lint:fix`      | 🔧 Corrige problemas automaticamente                        |
+| `bun run format`        | ✨ Formata código com Prettier                              |
+| `bun run format:check`  | ✅ Verifica formatação                                      |
+| `bun run check`         | 🏅 Verificação completa (TS + lint + format + testes)       |
+| `bun run fix`           | 🛠️ Formata + corrige lint                                   |
+| `bun run clean`         | 🧹 Limpa diretórios `dist/`, `logs/` e `temp/`              |
+| `bun run pm2:start`     | 📦 Build + inicia no PM2                                    |
+| `bun run pm2:stop`      | ⏹️ Para a aplicação no PM2                                  |
+| `bun run pm2:restart`   | 🔄 Build + reinicia no PM2                                  |
+| `bun run pm2:delete`    | 🗑️ Remove a aplicação do PM2                                |
+| `bun run pm2:status`    | 📊 Status dos processos                                     |
+| `bun run pm2:logs`      | 📋 Logs em tempo real                                       |
+| `bun run pm2:monit`     | 🖥️ Monitoramento interativo                                 |
+| `bun run pm2:save`      | 💾 Salva lista de processos                                 |
+| `bun run pm2:startup`   | 🚀 Configura restart automático ao ligar o servidor         |
+| `bun run pm2:setup`     | 🚀 Deploy: verifica ferramentas, .env, build e start no PM2 |
+| `bun run pm2:update`    | 🔄 Atualização: git pull + deps + db:push + build + restart |
+| `bun run pm2:uninstall` | 🗑️ Remove app do PM2, limpa logs, build e artefatos         |
 
 ---
 
@@ -496,7 +800,7 @@ Se você foi convidado a contribuir:
 
 <div align="center">
 
-**Feito com 💙 para gestão acadêmica**
+### 💙 Feito para gestão acadêmica
 
 [⬆ Voltar ao topo](#-same-api)
 

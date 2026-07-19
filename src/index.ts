@@ -97,4 +97,5 @@ console.log(`
 \x1b[35m📄 Docs:\x1b[0m   \x1b[4m${baseUrl}${ROUTES.docs}\x1b[0m
 \x1b[34m🏥 Health:\x1b[0m \x1b[4m${baseUrl}${ROUTES.health}\x1b[0m
 \x1b[33m🏦 Banco:\x1b[0m  ${dbStatus}
+\x1b[35m📌 Ambiente:\x1b[0m ${env.NODE_ENV}
 `)
