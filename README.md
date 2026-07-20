@@ -593,6 +593,7 @@ Com o servidor rodando, acesse:
 | `bun run db:migrate`    | ▶️ Aplica migrações                                         |
 | `bun run db:studio`     | 🖥️ Abre Drizzle Studio (GUI do banco)                       |
 | `bun run db:seed`       | 🌱 Popula banco com dados de exemplo                        |
+| `bun run gerar:xlsx`    | 📋 Gera planilha XLSX para testar importação de matrículas  |
 | `bun run lint`          | 🔍 Verifica código com ESLint                               |
 | `bun run lint:fix`      | 🔧 Corrige problemas automaticamente                        |
 | `bun run format`        | ✨ Formata código com Prettier                              |
