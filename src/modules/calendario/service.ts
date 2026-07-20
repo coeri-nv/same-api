@@ -4,6 +4,7 @@ import { HttpStatusCode } from '@/errors/http-status-codes'
 
 import type { CalendarioResponseDTO, CreateCalendarioDTO, UpdateCalendarioDTO } from './dtos'
 
+import { formatDateISO, parseDateFlexivel } from '../../validation/parse-date'
 import { sanitizeString } from '../../validation/sanitize'
 import {
   CalendarioCreationError,
@@ -34,13 +35,16 @@ export abstract class CalendarioService {
     repo: CalendarioRepoMethods = CalendarioRepository,
   ): Promise<CalendarioResponseDTO> {
     try {
-      this.validateDateRange(data.dataInicio, data.dataFim)
+      const dataInicio = formatDateISO(data.dataInicio) ?? data.dataInicio
+      const dataFim = formatDateISO(data.dataFim) ?? data.dataFim
+
+      this.validateDateRange(dataInicio, dataFim)
       await this.validateSemestreUniqueness(data.semestre, undefined, repo)
-      await this.validateDateOverlap(data.dataInicio, data.dataFim, undefined, repo)
+      await this.validateDateOverlap(dataInicio, dataFim, undefined, repo)
 
       const created = await repo.create({
-        dataFim: data.dataFim,
-        dataInicio: data.dataInicio,
+        dataFim,
+        dataInicio,
         semestre: sanitizeString(data.semestre),
       })
 
@@ -111,19 +115,25 @@ export abstract class CalendarioService {
       }
 
       if (data.dataInicio !== undefined || data.dataFim !== undefined) {
-        const effectiveDataInicio = data.dataInicio ?? currentCalendario.dataInicio
-        const effectiveDataFim = data.dataFim ?? currentCalendario.dataFim
+        const effectiveDataInicio =
+          formatDateISO(data.dataInicio ?? currentCalendario.dataInicio) ??
+          data.dataInicio ??
+          currentCalendario.dataInicio
+        const effectiveDataFim =
+          formatDateISO(data.dataFim ?? currentCalendario.dataFim) ??
+          data.dataFim ??
+          currentCalendario.dataFim
 
         this.validateDateRange(effectiveDataInicio, effectiveDataFim)
         await this.validateDateOverlap(effectiveDataInicio, effectiveDataFim, id, repo)
       }
 
       if (data.dataInicio !== undefined) {
-        updateData.dataInicio = data.dataInicio
+        updateData.dataInicio = formatDateISO(data.dataInicio) ?? data.dataInicio
       }
 
       if (data.dataFim !== undefined) {
-        updateData.dataFim = data.dataFim
+        updateData.dataFim = formatDateISO(data.dataFim) ?? data.dataFim
       }
 
       const hasUpdatableField = Object.keys(updateData).length > 0
@@ -183,10 +193,10 @@ export abstract class CalendarioService {
   }
 
   private static validateDateRange(dataInicio: string, dataFim: string): void {
-    const inicio = new Date(dataInicio)
-    const fim = new Date(dataFim)
+    const inicio = parseDateFlexivel(dataInicio)
+    const fim = parseDateFlexivel(dataFim)
 
-    if (Number.isNaN(inicio.getTime())) {
+    if (!inicio) {
       throw new AppError(
         ErrorCode.VALIDATION_ERROR,
         'Dados inválidos',
@@ -195,7 +205,7 @@ export abstract class CalendarioService {
       )
     }
 
-    if (Number.isNaN(fim.getTime())) {
+    if (!fim) {
       throw new AppError(
         ErrorCode.VALIDATION_ERROR,
         'Dados inválidos',

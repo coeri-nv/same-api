@@ -10,6 +10,7 @@ import {
   matricula as matriculaTable,
 } from '@/database/schema'
 import { clearProcessing, setProcessing } from '@/modules/health/processing'
+import { formatDateISO, parseDateFlexivel } from '@/validation/parse-date'
 import { sanitizeString } from '@/validation/sanitize'
 
 import type {
@@ -315,9 +316,11 @@ export abstract class ImportacaoMatriculaService {
     const nome = sanitizeString(row.nome_estudante ?? '')
     const email = (row.email_institucional ?? '').toLowerCase().trim()
     const codigoMatricula = (row.matricula ?? '').trim()
-    const dataIngresso = (row.data_de_ingresso ?? '').trim()
     const periodoEntrada = (row.periodo_entrada ?? '').trim()
-    const dataProvavelConclusao = (row.data_provavel_conclusao ?? '').trim()
+    const dataIngresso =
+      formatDateISO(row.data_de_ingresso ?? '') ?? (row.data_de_ingresso ?? '').trim()
+    const dataProvavelConclusao =
+      formatDateISO(row.data_provavel_conclusao ?? '') ?? (row.data_provavel_conclusao ?? '').trim()
     const situacao = sanitizeString(row.situacao ?? 'Em curso')
 
     if (!nome) {
@@ -375,13 +378,7 @@ export abstract class ImportacaoMatriculaService {
     const celular = (row.celular ?? '').trim() || null
     const nomeSocial = (row.nome_social ?? '').trim() || null
 
-    let ultimaModificacaoStatus: Date | null = null
-    if (row.ultima_modificacao_status) {
-      const parsed = new Date(row.ultima_modificacao_status)
-      if (!Number.isNaN(parsed.getTime())) {
-        ultimaModificacaoStatus = parsed
-      }
-    }
+    const ultimaModificacaoStatus = parseDateFlexivel(row.ultima_modificacao_status ?? '')
 
     return {
       atividadeComplementar,

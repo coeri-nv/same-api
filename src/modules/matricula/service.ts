@@ -8,6 +8,7 @@ import { CursoNotFoundError } from '@/modules/curso/errors'
 import { CursoRepository } from '@/modules/curso/repository'
 import { EstudanteNotFoundError } from '@/modules/estudante/errors'
 import { EstudanteRepository } from '@/modules/estudante/repository'
+import { formatDateISO } from '@/validation/parse-date'
 
 import type { CreateMatriculaDTO, MatriculaResponseDTO, UpdateMatriculaDTO } from './dtos'
 
@@ -63,8 +64,9 @@ export abstract class MatriculaService {
         atividadeComplementar: data.atividadeComplementar ?? false,
         codigoMatricula: data.codigoMatricula.trim(),
         cursoId: data.cursoId,
-        dataIngresso: data.dataIngresso,
-        dataProvavelConclusao: data.dataProvavelConclusao,
+        dataIngresso: formatDateISO(data.dataIngresso) ?? data.dataIngresso,
+        dataProvavelConclusao:
+          formatDateISO(data.dataProvavelConclusao) ?? data.dataProvavelConclusao,
         estagio: data.estagio ?? false,
         estudanteId: data.estudanteId,
         integralizacaoPorcentagemDisciplinas: data.integralizacaoPorcentagemDisciplinas ?? 0.0,
@@ -156,10 +158,11 @@ export abstract class MatriculaService {
         updateData.cursoId = data.cursoId
       }
       if (data.dataIngresso !== undefined) {
-        updateData.dataIngresso = data.dataIngresso
+        updateData.dataIngresso = formatDateISO(data.dataIngresso) ?? data.dataIngresso
       }
       if (data.dataProvavelConclusao !== undefined) {
-        updateData.dataProvavelConclusao = data.dataProvavelConclusao
+        updateData.dataProvavelConclusao =
+          formatDateISO(data.dataProvavelConclusao) ?? data.dataProvavelConclusao
       }
       if (data.estagio !== undefined) {
         updateData.estagio = data.estagio
