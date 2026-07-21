@@ -20,7 +20,7 @@ import * as XLSX from 'xlsx'
 // ============================================================================
 
 /** Quantidade de linhas de matrícula a gerar. */
-const QUANTIDADE = 1100
+const QUANTIDADE = 10_000
 
 /** Caminho do arquivo de saída (pode incluir {{timestamp}} para inserir data/hora) */
 const ARQUIVO_SAIDA_TEMPLATE = 'matriculas_para_importar_{{timestamp}}.xlsx'

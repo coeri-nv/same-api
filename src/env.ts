@@ -2,12 +2,19 @@ import { z } from 'zod'
 
 const schemaDescriptions: Record<string, string> = {
   DATABASE_URL: 'Connection string do PostgreSQL',
+  MAX_FILE_SIZE_MB: 'Tamanho máximo do arquivo de importação em megabytes',
   NODE_ENV: 'Ambiente de execução - development, production ou test',
   PORT: 'Porta da aplicação',
 }
 
 const envSchema = z.object({
   DATABASE_URL: z.url().describe(schemaDescriptions.DATABASE_URL),
+  MAX_FILE_SIZE_MB: z.coerce
+    .number()
+    .positive()
+    .max(200)
+    .default(50)
+    .describe(schemaDescriptions.MAX_FILE_SIZE_MB),
   NODE_ENV: z.enum(['development', 'production', 'test']).describe(schemaDescriptions.NODE_ENV),
   PORT: z.coerce.number().default(3001).describe(schemaDescriptions.PORT),
 })

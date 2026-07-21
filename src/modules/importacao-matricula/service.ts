@@ -22,6 +22,7 @@ import type {
 
 import { COLUNAS_OBRIGATORIAS } from './dtos'
 import {
+  ImportacaoArquivoCorrompidoError,
   ImportacaoArquivoInvalidoError,
   ImportacaoColunasInvalidasError,
   ImportacaoConcorrenteError,
@@ -130,7 +131,16 @@ export abstract class ImportacaoMatriculaService {
 
     try {
       // --- 1. Parse do XLSX ---
-      const workbook = XLSX.read(buffer, { type: 'array' })
+      let workbook: XLSX.WorkBook
+
+      try {
+        workbook = XLSX.read(buffer, { type: 'array' })
+      } catch (parseError) {
+        const detail =
+          parseError instanceof Error ? parseError.message : 'Não foi possível ler o arquivo'
+        throw new ImportacaoArquivoCorrompidoError(detail)
+      }
+
       const sheetName = workbook.SheetNames[0]
 
       if (!sheetName) {
@@ -138,16 +148,38 @@ export abstract class ImportacaoMatriculaService {
       }
 
       const sheet = workbook.Sheets[sheetName]
-      const rawData = XLSX.utils.sheet_to_json<XLSXRow>(sheet, { defval: '' })
 
-      if (rawData.length === 0) {
+      if (!sheet || !sheet['!ref']) {
+        throw new ImportacaoArquivoInvalidoError('A planilha está vazia ou corrompida')
+      }
+
+      let rawData: XLSXRow[]
+
+      try {
+        rawData = XLSX.utils.sheet_to_json<XLSXRow>(sheet, {
+          defval: '',
+          raw: false,
+        })
+      } catch (parseError) {
+        const detail =
+          parseError instanceof Error ? parseError.message : 'Erro ao extrair dados da planilha'
+        throw new ImportacaoArquivoCorrompidoError(`Erro ao converter linhas: ${detail}`)
+      }
+
+      if (!Array.isArray(rawData) || rawData.length === 0) {
         throw new ImportacaoArquivoInvalidoError('O arquivo XLSX não contém nenhuma linha de dados')
       }
 
-      // --- 2. Validação de colunas ---
-      const colunasArquivo = new Set(
-        Object.keys(rawData[0] as object).map((k) => k.trim().toLowerCase()),
-      )
+      // --- 2. Validação da primeira linha (cabeçalho) ---
+      const primeiraLinha = rawData[0]
+
+      if (typeof primeiraLinha !== 'object' || primeiraLinha === null) {
+        throw new ImportacaoArquivoInvalidoError(
+          'A primeira linha do arquivo (cabeçalho) é inválida',
+        )
+      }
+
+      const colunasArquivo = new Set(Object.keys(primeiraLinha).map((k) => k.trim().toLowerCase()))
 
       const colunasFaltantes = COLUNAS_OBRIGATORIAS.filter(
         (col) => !colunasArquivo.has(col.toLowerCase()),
@@ -312,23 +344,38 @@ export abstract class ImportacaoMatriculaService {
   // Processamento de uma única linha (dentro da transação)
   // -----------------------------------------------------------------------
 
+  /** Converte qualquer valor de célula XLSX para string de forma segura. */
+  private static cellToString(val: unknown): string {
+    if (val === null || val === undefined) return ''
+    if (typeof val === 'string') return val
+    if (typeof val === 'number') return String(val)
+    if (typeof val === 'boolean') return val ? 'sim' : 'não'
+    if (val instanceof Date) return val.toISOString().split('T')[0]
+    return String(val)
+  }
+
   private static extrairDadosLinha(row: XLSXRow): DadosLinha {
-    const nome = sanitizeString(row.nome_estudante ?? '')
-    const email = (row.email_institucional ?? '').toLowerCase().trim()
-    const codigoMatricula = (row.matricula ?? '').trim()
-    const periodoEntrada = (row.periodo_entrada ?? '').trim()
-    const dataIngresso =
-      formatDateISO(row.data_de_ingresso ?? '') ?? (row.data_de_ingresso ?? '').trim()
-    const dataProvavelConclusao =
-      formatDateISO(row.data_provavel_conclusao ?? '') ?? (row.data_provavel_conclusao ?? '').trim()
-    const situacao = sanitizeString(row.situacao ?? 'Em curso')
+    const nome = sanitizeString(this.cellToString(row.nome_estudante))
+    const email = this.cellToString(row.email_institucional).toLowerCase().trim()
+    const codigoMatricula = this.cellToString(row.matricula).trim()
+    const periodoEntrada = this.cellToString(row.periodo_entrada).trim()
+
+    const rawDataIngresso = this.cellToString(row.data_de_ingresso)
+    const rawDataConclusao = this.cellToString(row.data_provavel_conclusao)
+
+    const dataIngresso = formatDateISO(rawDataIngresso) ?? rawDataIngresso
+    const dataProvavelConclusao = formatDateISO(rawDataConclusao) ?? rawDataConclusao
+
+    const situacao = sanitizeString(this.cellToString(row.situacao)) || 'Em curso'
 
     if (!nome) {
       throw new Error('Nome do estudante é obrigatório')
     }
 
     if (!email || !email.includes('@')) {
-      throw new Error(`Email institucional inválido: "${row.email_institucional}"`)
+      throw new Error(
+        `Email institucional inválido: "${this.cellToString(row.email_institucional)}"`,
+      )
     }
 
     if (!codigoMatricula) {
@@ -336,7 +383,7 @@ export abstract class ImportacaoMatriculaService {
     }
 
     if (!dataIngresso) {
-      throw new Error('Data de ingresso é obrigatória')
+      throw new Error(`Data de ingresso inválida ou vazia: "${rawDataIngresso}"`)
     }
 
     if (!periodoEntrada) {
@@ -344,13 +391,14 @@ export abstract class ImportacaoMatriculaService {
     }
 
     if (!dataProvavelConclusao) {
-      throw new Error('Data provável de conclusão é obrigatória')
+      throw new Error(`Data provável de conclusão inválida ou vazia: "${rawDataConclusao}"`)
     }
 
     // Booleanos
-    const toBoolean = (val: string | undefined): boolean => {
-      if (!val) return false
-      const v = val.toString().toLowerCase().trim()
+    const toBoolean = (val: unknown): boolean => {
+      const str = this.cellToString(val)
+      if (!str) return false
+      const v = str.toLowerCase().trim()
       return ['1', 's', 'sim', 'true', 'y', 'yes'].includes(v)
     }
 
@@ -358,27 +406,28 @@ export abstract class ImportacaoMatriculaService {
     const estagio = toBoolean(row.estagio)
     const tcc = toBoolean(row.tcc)
 
-    // Integralização
-    const integralizacaoStr = (row.integralizacao_porcentagem_disciplinas ?? '0')
-      .replace(',', '.')
-      .trim()
+    // Integralização — aceita tanto número quanto string
+    const rawIntegralizacao = this.cellToString(row.integralizacao_porcentagem_disciplinas)
+    const integralizacaoStr = rawIntegralizacao.replace(',', '.').trim()
     const integralizacao = Number.parseFloat(integralizacaoStr)
 
     if (Number.isNaN(integralizacao) || integralizacao < 0 || integralizacao > 100) {
-      throw new Error(
-        `Porcentagem de integralização inválida: "${row.integralizacao_porcentagem_disciplinas}"`,
-      )
+      throw new Error(`Porcentagem de integralização inválida: "${rawIntegralizacao}"`)
     }
 
-    const periodoAtual = Number.parseInt(row.periodo_atual ?? '1', 10)
+    // Período atual — aceita número (ex.: 3) ou string (ex.: "3")
+    const rawPeriodoAtual = this.cellToString(row.periodo_atual)
+    const periodoAtual = Number.parseInt(rawPeriodoAtual || '1', 10)
     if (Number.isNaN(periodoAtual) || periodoAtual < 1) {
-      throw new Error(`Período atual inválido: "${row.periodo_atual}"`)
+      throw new Error(`Período atual inválido: "${rawPeriodoAtual}"`)
     }
 
-    const celular = (row.celular ?? '').trim() || null
-    const nomeSocial = (row.nome_social ?? '').trim() || null
+    const celular = this.cellToString(row.celular).trim() || null
+    const nomeSocial = this.cellToString(row.nome_social).trim() || null
 
-    const ultimaModificacaoStatus = parseDateFlexivel(row.ultima_modificacao_status ?? '')
+    const ultimaModificacaoStatus = parseDateFlexivel(
+      this.cellToString(row.ultima_modificacao_status),
+    )
 
     return {
       atividadeComplementar,

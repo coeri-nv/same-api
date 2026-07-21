@@ -10,6 +10,7 @@ import { estudanteRoutes } from '@/modules/estudante'
 import { healthRoutes } from '@/modules/health'
 import { importacaoMatriculaRoutes } from '@/modules/importacao-matricula'
 import { matriculaRoutes } from '@/modules/matricula'
+import { setupCors } from '@/plugins/cors'
 import { createDbGuard } from '@/plugins/db-guard'
 import { setupErrorHandler } from '@/plugins/error-handler'
 import { createRateLimiter } from '@/plugins/rate-limiter'
@@ -17,7 +18,16 @@ import { ensureBunPackageManager } from '@/utils/check-package-manager'
 
 ensureBunPackageManager()
 
-const app = new Elysia()
+const app = new Elysia({
+  serve: {
+    // idleTimeout: 0 desabilita o timeout de inatividade do Bun.
+    // O padrão é 10s, o que fazia o servidor fechar a conexão durante
+    // uploads longos ou processamento demorado de arquivos grandes.
+    idleTimeout: 0,
+    // Limite generoso: arquivo + 30MB de overhead para multipart/form-data
+    maxRequestBodySize: (env.MAX_FILE_SIZE_MB + 30) * 1024 * 1024,
+  },
+})
   .use(
     openapi({
       documentation: {
@@ -36,6 +46,7 @@ const app = new Elysia()
       path: ROUTES.docs,
     }),
   )
+  .use(setupCors)
   .use(
     createRateLimiter({
       '*': { max: 100, window: 60000 },
@@ -74,7 +85,9 @@ const app = new Elysia()
   .use(matriculaRoutes)
   .use(calendarioRoutes)
   .use(importacaoMatriculaRoutes)
-  .listen(env.PORT)
+  .listen({
+    port: env.PORT,
+  })
 
 const host = app.server?.hostname
 const port = app.server?.port

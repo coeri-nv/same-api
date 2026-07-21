@@ -2,8 +2,19 @@ import { AppError } from '@/errors/AppError'
 import { ErrorCode } from '@/errors/error-codes'
 import { HttpStatusCode } from '@/errors/http-status-codes'
 
+export class ImportacaoArquivoCorrompidoError extends AppError {
+  constructor(detalhes = '') {
+    const message = detalhes
+      ? `Arquivo XLSX corrompido ou com formato inválido: ${detalhes}`
+      : 'Arquivo XLSX corrompido ou com formato inválido'
+
+    super(ErrorCode.IMPORTACAO_ARQUIVO_CORROMPIDO, message, HttpStatusCode.UNPROCESSABLE_ENTITY)
+    Object.setPrototypeOf(this, ImportacaoArquivoCorrompidoError.prototype)
+  }
+}
+
 export class ImportacaoArquivoInvalidoError extends AppError {
-  constructor(message = 'Arquivo inválido ou corrompido') {
+  constructor(message = 'Arquivo inválido ou vazio') {
     super(ErrorCode.IMPORTACAO_ARQUIVO_INVALIDO, message, HttpStatusCode.BAD_REQUEST)
     Object.setPrototypeOf(this, ImportacaoArquivoInvalidoError.prototype)
   }
