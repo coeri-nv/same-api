@@ -9,6 +9,7 @@ import { cursoRoutes } from '@/modules/curso'
 import { estudanteRoutes } from '@/modules/estudante'
 import { healthRoutes } from '@/modules/health'
 import { importacaoMatriculaRoutes } from '@/modules/importacao-matricula'
+import { manutencaoRoutes } from '@/modules/manutencao'
 import { matriculaRoutes } from '@/modules/matricula'
 import { setupCors } from '@/plugins/cors'
 import { createDbGuard } from '@/plugins/db-guard'
@@ -54,6 +55,7 @@ const app = new Elysia({
         '/calendario*': { max: 20, window: 60000 },
         '/curso*': { max: 20, window: 60000 },
         '/estudante*': { max: 20, window: 60000 },
+        '/manutencao*': { max: 5, window: 60000 },
         '/matricula*': { max: 20, window: 60000 },
       },
       GET: {
@@ -84,6 +86,7 @@ const app = new Elysia({
   .use(cursoRoutes)
   .use(matriculaRoutes)
   .use(calendarioRoutes)
+  .use(manutencaoRoutes)
   .use(importacaoMatriculaRoutes)
   .listen({
     port: env.PORT,

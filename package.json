@@ -7,7 +7,7 @@
   },
   "scripts": {
     "preinstall": "node scripts/check-package-manager.js",
-    "dev": "cross-env NODE_ENV=development bun --hot src/index.ts",
+    "dev": "cross-env NODE_ENV=development bun --watch src/index.ts",
     "build": "bun build src/index.ts --target=bun --minify-whitespace --minify-syntax --outfile dist/index.js",
     "compile": "bun build src/index.ts --compile --minify-whitespace --minify-syntax --outfile dist/app",
     "start": "bun run build && cross-env NODE_ENV=production bun dist/index.js",
