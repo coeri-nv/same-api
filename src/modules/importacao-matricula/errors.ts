@@ -57,3 +57,10 @@ export class ImportacaoReportError extends AppError {
     Object.setPrototypeOf(this, ImportacaoReportError.prototype)
   }
 }
+
+export class ImportacaoReportNotFoundError extends AppError {
+  constructor(message = 'Relatório de importação não encontrado') {
+    super(ErrorCode.IMPORTACAO_REPORT_NOT_FOUND, message, HttpStatusCode.NOT_FOUND)
+    Object.setPrototypeOf(this, ImportacaoReportNotFoundError.prototype)
+  }
+}

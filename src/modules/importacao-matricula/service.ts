@@ -19,6 +19,8 @@ import type {
   UpdateImportReportDTO,
   XLSXRow,
 } from './dtos'
+import type { ImportReportErrorResponseDTO } from './mappers'
+import type { ImportReportWithErrorsResult } from './repository'
 
 import { COLUNAS_OBRIGATORIAS } from './dtos'
 import {
@@ -27,7 +29,9 @@ import {
   ImportacaoColunasInvalidasError,
   ImportacaoConcorrenteError,
   ImportacaoReportError,
+  ImportacaoReportNotFoundError,
 } from './errors'
+import { ImportacaoMatriculaRepository } from './repository'
 
 // ---------------------------------------------------------------------------
 // Tipos
@@ -68,6 +72,10 @@ interface ErroLinha {
   value: null | string
 }
 
+interface EstudanteCache {
+  id: string
+}
+
 type TxClient = Parameters<Parameters<typeof db.transaction>[0]>[0]
 
 // ---------------------------------------------------------------------------
@@ -103,6 +111,39 @@ const ImportReportRepository = {
 let importacaoEmAndamento = false
 
 export abstract class ImportacaoMatriculaService {
+  /**
+   * Busca os erros de um relatório de importação específico.
+   */
+  static async buscarErrosPorRelatorioId(
+    reportId: string,
+  ): Promise<ImportReportErrorResponseDTO[]> {
+    // Verifica se o relatório existe
+    const report = await ImportacaoMatriculaRepository.findReportById(reportId)
+
+    if (!report) {
+      throw new ImportacaoReportNotFoundError()
+    }
+
+    return await ImportacaoMatriculaRepository.findErrorsByReportId(reportId)
+  }
+
+  // -----------------------------------------------------------------------
+  // Consultas
+  // -----------------------------------------------------------------------
+
+  /**
+   * Busca um relatório de importação pelo ID, incluindo seus erros.
+   */
+  static async buscarRelatorioPorId(id: string): Promise<ImportReportWithErrorsResult> {
+    const result = await ImportacaoMatriculaRepository.findReportWithErrors(id)
+
+    if (!result) {
+      throw new ImportacaoReportNotFoundError()
+    }
+
+    return result
+  }
+
   /**
    * Executa a importação completa de matrículas a partir de um arquivo XLSX.
    *
@@ -224,13 +265,16 @@ export abstract class ImportacaoMatriculaService {
         await tx.delete(matriculaTable)
         await tx.delete(estudanteTable)
 
+        // Cache de estudantes por email (evita duplicidade no mesmo arquivo)
+        const estudanteCache = new Map<string, EstudanteCache>()
+
         // Processa cada linha
         for (let i = 0; i < rawData.length; i++) {
           const row = rawData[i]
           const rowNumber = i + 2 // +2 = header + first data row
 
           try {
-            const ok = await this.processarLinha(tx, row, rowNumber, cursoCache)
+            const ok = await this.processarLinha(tx, row, rowNumber, cursoCache, estudanteCache)
 
             if (ok) {
               successRows++
@@ -294,6 +338,14 @@ export abstract class ImportacaoMatriculaService {
 
       return {
         durationMs,
+        errors: erros.map((e) => ({
+          column: e.column,
+          error: e.error,
+          registration: e.registration,
+          rowNumber: e.rowNumber,
+          studentName: e.studentName,
+          value: e.value,
+        })),
         filename,
         processedRows,
         reportId,
@@ -338,6 +390,13 @@ export abstract class ImportacaoMatriculaService {
       clearProcessing()
       console.log(`[Importacao] Finalizada: ${filename} (${Date.now() - startTime}ms)`)
     }
+  }
+
+  /**
+   * Lista todos os relatórios de importação, ordenados do mais recente para o mais antigo.
+   */
+  static async listarRelatorios() {
+    return await ImportacaoMatriculaRepository.findReports()
   }
 
   // -----------------------------------------------------------------------
@@ -498,6 +557,7 @@ export abstract class ImportacaoMatriculaService {
     row: XLSXRow,
     rowNumber: number,
     cursoCache: Map<string, CursoCache>,
+    estudanteCache: Map<string, EstudanteCache>,
   ): Promise<boolean> {
     // Extrair dados da linha (lança erro se inválido)
     const dados = this.extrairDadosLinha(row)
@@ -551,19 +611,33 @@ export abstract class ImportacaoMatriculaService {
       )
     }
 
-    // --- Estudante: criar dentro da transação ---
-    const [novoEstudante] = await tx
-      .insert(estudanteTable)
-      .values({
-        celular: dados.celular,
-        email: dados.email,
-        nome: dados.nome,
-        nomeSocial: dados.nomeSocial,
-      })
-      .returning()
+    // --- Estudante: buscar no cache por email ou criar ---
+    const emailKey = dados.email
+    let estudante = estudanteCache.get(emailKey)
 
-    if (!novoEstudante) {
-      throw new Error('Falha ao criar estudante no banco')
+    if (!estudante) {
+      const [novoEstudante] = await tx
+        .insert(estudanteTable)
+        .values({
+          celular: dados.celular,
+          email: dados.email,
+          nome: dados.nome,
+          nomeSocial: dados.nomeSocial,
+        })
+        .returning()
+
+      if (!novoEstudante) {
+        throw new Error('Falha ao criar estudante no banco')
+      }
+
+      estudante = { id: novoEstudante.id }
+      estudanteCache.set(emailKey, estudante)
+
+      console.log(`[Importacao] Estudante criado: ${dados.nome} (${dados.email})`)
+    } else {
+      console.log(
+        `[Importacao] Estudante reutilizado via email duplicado: ${dados.nome} (${dados.email}) -> estudanteId: ${estudante.id}`,
+      )
     }
 
     // --- Matrícula: criar dentro da transação ---
@@ -576,7 +650,7 @@ export abstract class ImportacaoMatriculaService {
         dataIngresso: dados.dataIngresso,
         dataProvavelConclusao: dados.dataProvavelConclusao,
         estagio: dados.estagio,
-        estudanteId: novoEstudante.id,
+        estudanteId: estudante.id,
         integralizacaoPorcentagemDisciplinas: dados.integralizacaoPorcentagemDisciplinas,
         periodoAtual: dados.periodoAtual,
         periodoEntrada: dados.periodoEntrada,

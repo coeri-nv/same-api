@@ -1,4 +1,4 @@
-import { Elysia } from 'elysia'
+import { Elysia, t } from 'elysia'
 
 import { ROUTES } from '@/constants/routes'
 import { TAGS } from '@/constants/tags'
@@ -83,6 +83,110 @@ export const importacaoMatriculaRoutes = new Elysia({
 })
   .use(ImportacaoMatriculaModel)
 
+  // -----------------------------------------------------------------------
+  // GET / — Listar relatórios de importação
+  // -----------------------------------------------------------------------
+
+  .get(
+    '/',
+    async () => {
+      const result = await ImportacaoMatriculaService.listarRelatorios()
+
+      return {
+        data: result,
+        message: 'Lista de relatórios retornada com sucesso.',
+        success: true as const,
+      }
+    },
+    {
+      detail: {
+        description:
+          'Retorna todos os relatórios de importação de matrículas, ordenados do mais recente para o mais antigo.',
+        summary: 'Listar relatórios de importação',
+      },
+      response: {
+        200: 'successReportsList',
+      },
+    },
+  )
+
+  // -----------------------------------------------------------------------
+  // GET /:id — Buscar relatório por ID com erros
+  // -----------------------------------------------------------------------
+
+  .get(
+    '/:id',
+    async ({ params }) => {
+      const result = await ImportacaoMatriculaService.buscarRelatorioPorId(params.id)
+
+      return {
+        data: result,
+        message: 'Relatório encontrado com sucesso.',
+        success: true as const,
+      }
+    },
+    {
+      detail: {
+        description:
+          'Retorna os detalhes de um relatório de importação específico, incluindo todos os erros de linha associados.',
+        summary: 'Buscar relatório de importação por ID',
+      },
+      params: t.Object({
+        id: t.String({
+          description: 'ID único do relatório de importação',
+          examples: ['019d8373-96d0-7482-9838-a51b00466400'],
+          format: 'uuid',
+        }),
+      }),
+      response: {
+        200: 'successReportDetail',
+        400: 'validationError',
+        404: 'reportNotFoundError',
+      },
+    },
+  )
+
+  // -----------------------------------------------------------------------
+  // GET /:id/errors — Listar erros de um relatório
+  // -----------------------------------------------------------------------
+
+  .get(
+    '/:id/errors',
+    async ({ params }) => {
+      const errors = await ImportacaoMatriculaService.buscarErrosPorRelatorioId(params.id)
+
+      return {
+        data: errors,
+        message: 'Erros do relatório retornados com sucesso.',
+        success: true as const,
+        total: errors.length,
+      }
+    },
+    {
+      detail: {
+        description:
+          'Retorna todos os erros de linha associados a um relatório de importação específico, ordenados por número da linha.',
+        summary: 'Listar erros de um relatório',
+      },
+      params: t.Object({
+        id: t.String({
+          description: 'ID único do relatório de importação',
+          examples: ['019d8373-96d0-7482-9838-a51b00466400'],
+          format: 'uuid',
+        }),
+      }),
+      response: {
+        200: 'successReportErrors',
+        400: 'validationError',
+        404: 'reportNotFoundError',
+      },
+    },
+  )
+
+  // -----------------------------------------------------------------------
+  // POST / — Importar matrículas via XLSX
+  // -----------------------------------------------------------------------
+
   .post(
     '/',
     async ({ request, set }) => {
@@ -133,7 +237,6 @@ export const importacaoMatriculaRoutes = new Elysia({
       response: {
         201: 'successImport',
         400: 'validationError',
-        409: 'concurrentError',
         503: 'concurrentError',
       },
     },
