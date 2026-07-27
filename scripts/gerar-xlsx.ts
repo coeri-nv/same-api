@@ -2,7 +2,25 @@
  * Gera um arquivo XLSX com dados de matrículas para teste da importação.
  *
  * Uso:
- *   bun run scripts/gerar-xlsx.ts
+ *   bun run scripts/gerar-xlsx.ts [quantidade] [flags]
+ *
+ * Exemplos:
+ *   bun run scripts/gerar-xlsx.ts                          # 10.000 linhas (padrão)
+ *   bun run scripts/gerar-xlsx.ts 500                      # 500 linhas
+ *   bun run gerar:xlsx -- 500                              # via script do package.json
+ *   bun run scripts/gerar-xlsx.ts 500 --erro-email 5       # 5% com email inválido
+ *   bun run scripts/gerar-xlsx.ts --erro-nome 3 --erro-matricula 10
+ *
+ * Flags de erro (percentual 0-100):
+ *   --erro-email           Email inválido (sem @)
+ *   --erro-nome            Nome do estudante vazio
+ *   --erro-matricula       Matrícula (código) vazia
+ *   --erro-ingresso        Data de ingresso inválida
+ *   --erro-periodo-entrada Período de entrada vazio
+ *   --erro-conclusao       Data provável conclusão inválida
+ *   --erro-integralizacao  Integralização > 100%
+ *   --erro-periodo-atual   Período atual inválido (zero)
+ *   --erro-curso           Curso/matriz de vínculo inválidos
  *
  * O arquivo gerado segue exatamente o formato de colunas esperado pelo
  * sistema (COLUNAS_OBRIGATORIAS em src/modules/importacao-matricula/dtos.ts),
@@ -18,9 +36,6 @@ import * as XLSX from 'xlsx'
 // ============================================================================
 // CONFIGURAÇÃO — Altere estas variáveis para personalizar a geração
 // ============================================================================
-
-/** Quantidade de linhas de matrícula a gerar. */
-const QUANTIDADE = 10_000
 
 /** Caminho do arquivo de saída (pode incluir {{timestamp}} para inserir data/hora) */
 const ARQUIVO_SAIDA_TEMPLATE = 'matriculas_para_importar_{{timestamp}}.xlsx'
@@ -38,6 +53,192 @@ const USAR_DATAS_BR = true
 
 /** Percentual de matrículas em risco de jubilamento (0 a 100) */
 const PERCENTUAL_RISCO = 15
+
+// ============================================================================
+// CONFIGURAÇÃO DE ERROS — argumentos via CLI
+// ============================================================================
+
+/**
+ * Tipos de erro que o sistema tolera (registra e continua).
+ * Cada entrada define:
+ *   - flag: nome do argumento CLI (ex: --erro-email)
+ *   - label: descrição para o log
+ *   - inject: função que corrompe a linha para provocar o erro
+ */
+interface ErrorInjector {
+  flag: string
+  inject: (linha: LinhaMatricula) => void
+  label: string
+}
+
+const ERROR_INJECTORS: ErrorInjector[] = [
+  {
+    flag: 'erro-email',
+    inject: (linha) => {
+      linha.email_institucional = 'invalido'
+    },
+    label: 'Email inválido (sem @)',
+  },
+  {
+    flag: 'erro-nome',
+    inject: (linha) => {
+      linha.nome_estudante = ''
+    },
+    label: 'Nome do estudante vazio',
+  },
+  {
+    flag: 'erro-matricula',
+    inject: (linha) => {
+      linha.matricula = ''
+    },
+    label: 'Matrícula (código) vazia',
+  },
+  {
+    flag: 'erro-ingresso',
+    inject: (linha) => {
+      linha.data_de_ingresso = 'data_invalida'
+    },
+    label: 'Data de ingresso inválida',
+  },
+  {
+    flag: 'erro-periodo-entrada',
+    inject: (linha) => {
+      linha.periodo_entrada = ''
+    },
+    label: 'Período de entrada vazio',
+  },
+  {
+    flag: 'erro-conclusao',
+    inject: (linha) => {
+      linha.data_provavel_conclusao = ''
+    },
+    label: 'Data provável conclusão inválida',
+  },
+  {
+    flag: 'erro-integralizacao',
+    inject: (linha) => {
+      linha.integralizacao_porcentagem_disciplinas = '150.00%'
+    },
+    label: 'Integralização > 100%',
+  },
+  {
+    flag: 'erro-periodo-atual',
+    inject: (linha) => {
+      linha.periodo_atual = '0'
+    },
+    label: 'Período atual inválido (zero)',
+  },
+  {
+    flag: 'erro-curso',
+    inject: (linha) => {
+      linha.curso = ''
+      linha.matriz_de_vinculo = '0'
+    },
+    label: 'Curso/matriz de vínculo inválidos',
+  },
+]
+
+interface ErrosConfig {
+  [flag: string]: number // percentual 0-100
+}
+
+function parseArgs(): { erros: ErrosConfig; quantidade: number } {
+  const args = process.argv.slice(2)
+  const erros: ErrosConfig = {}
+  let quantidade = 10_000
+
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i]
+
+    if (arg === '--help' || arg === '-h') {
+      showHelp()
+    }
+
+    if (arg.startsWith('--')) {
+      const flag = arg.slice(2)
+      const value = args[++i]
+
+      if (value === undefined) {
+        console.error(`❌ Flag "${arg}" requer um valor. Ex: ${arg} 5`)
+        process.exit(1)
+      }
+
+      const parsed = Number.parseInt(value, 10)
+
+      if (!Number.isFinite(parsed) || parsed < 0) {
+        console.error(`❌ Valor inválido para ${arg}: "${value}". Use um número entre 0 e 100.`)
+        process.exit(1)
+      }
+
+      erros[flag] = Math.min(parsed, 100)
+    } else {
+      // Primeiro argumento posicional = quantidade
+      const parsed = Number.parseInt(arg, 10)
+
+      if (!Number.isFinite(parsed) || parsed < 1) {
+        console.error(`
+\x1b[31m❌ Quantidade inválida: "${arg}"\x1b[0m
+\x1b[33mUso: bun run scripts/gerar-xlsx.ts [quantidade] [flags]\x1b[0m
+\x1b[33m       bun run scripts/gerar-xlsx.ts --help\x1b[0m
+`)
+        process.exit(1)
+      }
+
+      quantidade = parsed
+    }
+  }
+
+  return { erros, quantidade }
+}
+
+/**
+ * Parseia argumentos da linha de comando.
+ * Suporta:
+ *   bun run scripts/gerar-xlsx.ts [quantidade] [flags]
+ *
+ * Flags:
+ *   --erro-email <pct>
+ *   --erro-nome <pct>
+ *   --erro-matricula <pct>
+ *   --erro-ingresso <pct>
+ *   --erro-periodo-entrada <pct>
+ *   --erro-conclusao <pct>
+ *   --erro-integralizacao <pct>
+ *   --erro-periodo-atual <pct>
+ *   --erro-curso <pct>
+ *
+ * Exemplos:
+ *   bun run scripts/gerar-xlsx.ts 500 --erro-email 5 --erro-nome 3
+ *   bun run scripts/gerar-xlsx.ts --erro-matricula 10
+ */
+function showHelp(): never {
+  const erroFlags = ERROR_INJECTORS.map(
+    (e) => `  \x1b[36m--${e.flag}\x1b[0m <pct>\t${e.label}`,
+  ).join('\n')
+
+  console.log(`
+\x1b[1mGERADOR DE PLANILHA XLSX PARA IMPORTAÇÃO\x1b[0m
+
+\x1b[33mUso:\x1b[0m
+  bun run scripts/gerar-xlsx.ts [quantidade] [flags]
+  bun run gerar:xlsx -- [quantidade] [flags]
+
+\x1b[33mArgumentos:\x1b[0m
+  \x1b[36mquantidade\x1b[0m          Número de linhas a gerar (padrão: 10.000)
+
+\x1b[33mFlags de erro (percentual 0-100):\x1b[0m
+${erroFlags}
+
+\x1b[33mExemplos:\x1b[0m
+  bun run scripts/gerar-xlsx.ts                          ${'# 10.000 linhas (padrão)'}
+  bun run scripts/gerar-xlsx.ts 500                      ${'# 500 linhas'}
+  bun run scripts/gerar-xlsx.ts 500 --erro-email 5       ${'# 5% com email inválido'}
+  bun run scripts/gerar-xlsx.ts --erro-nome 3 --erro-matricula 10
+`)
+  process.exit(0)
+}
+
+const { erros: CLI_ERRORS, quantidade: QUANTIDADE } = parseArgs()
 
 // ============================================================================
 // CONSTANTES
@@ -266,14 +467,34 @@ function gerarEmailUnico(nome: string): string {
 /**
  * Gera as linhas da planilha seguindo o formato COLUNAS_OBRIGATORIAS.
  * Gera dados diversificados com faker pt_BR, incluindo cenários de
- * risco de jubilamento.
+ * risco de jubilamento e erros de validação configuráveis.
  */
-function gerarLinhas(quantidade: number): LinhaMatricula[] {
+function gerarLinhas(quantidade: number, errosConfig: ErrosConfig): LinhaMatricula[] {
   resetEmailSet()
   const linhas: LinhaMatricula[] = []
   let codigoIndex = 1
 
   process.stdout.write('👤 Gerando estudantes...\n')
+
+  // Pré-calcula quais linhas serão afetadas por cada tipo de erro
+  // Usamos um Set para cada flag, contendo os índices das linhas corrompidas
+  const linhasComErro = new Map<string, Set<number>>()
+
+  for (const injector of ERROR_INJECTORS) {
+    const pct = errosConfig[injector.flag] ?? 0
+
+    if (pct <= 0) continue
+
+    const quantidadeErros = Math.floor((quantidade * pct) / 100)
+    const indices = new Set<number>()
+
+    // Distribui os erros aleatoriamente pelas linhas
+    while (indices.size < quantidadeErros) {
+      indices.add(randomInt(0, quantidade - 1))
+    }
+
+    linhasComErro.set(injector.flag, indices)
+  }
 
   const nomes = gerarNomes(quantidade)
   const quantidadeRisco = Math.floor((quantidade * PERCENTUAL_RISCO) / 100)
@@ -320,7 +541,7 @@ function gerarLinhas(quantidade: number): LinhaMatricula[] {
 
     const temModificacao = situacao !== 'Em curso' || faker.datatype.boolean({ probability: 0.05 })
 
-    linhas.push({
+    const linha: LinhaMatricula = {
       atividade_complementar: situacaoParaLabelBooleano(
         faker.datatype.boolean({ probability: 0.3 }),
       ),
@@ -345,7 +566,18 @@ function gerarLinhas(quantidade: number): LinhaMatricula[] {
       ultima_modificacao_status: temModificacao
         ? formatarData(faker.date.recent({ days: 90 }))
         : '',
-    })
+    }
+
+    // Aplica erros configurados nesta linha
+    for (const injector of ERROR_INJECTORS) {
+      const indices = linhasComErro.get(injector.flag)
+
+      if (indices?.has(i)) {
+        injector.inject(linha)
+      }
+    }
+
+    linhas.push(linha)
 
     codigoIndex++
     process.stdout.write(`\r   🔄 ${i + 1}/${quantidade}`)
@@ -447,13 +679,27 @@ function main() {
   )
   console.log(`   Risco jubilamento:  ${PERCENTUAL_RISCO}% das matrículas`)
   console.log(`   Colunas:            ${CABECALHOS.length} (formato do sistema)`)
+
+  // Erros configurados
+  const errosAtivos = ERROR_INJECTORS.filter((e) => (CLI_ERRORS[e.flag] ?? 0) > 0)
+
+  if (errosAtivos.length > 0) {
+    console.log('')
+    console.log('⚠️  Erros injetados (para testar tolerância do sistema):')
+    for (const err of errosAtivos) {
+      console.log(
+        `      --${err.flag}: ${CLI_ERRORS[err.flag]}% → ~${Math.floor((QUANTIDADE * CLI_ERRORS[err.flag]) / 100)} linhas`,
+      )
+    }
+  }
+
   console.log('')
 
   const startTime = Date.now()
 
   // Gera as linhas
   process.stdout.write('🔨 Gerando dados...\n\n')
-  const linhas = gerarLinhas(QUANTIDADE)
+  const linhas = gerarLinhas(QUANTIDADE, CLI_ERRORS)
 
   // Gera o arquivo
   gerarXLSX(linhas)

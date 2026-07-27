@@ -4,7 +4,7 @@ import { ROUTES } from '@/constants/routes'
 import { TAGS } from '@/constants/tags'
 import { env } from '@/env'
 
-import { ImportacaoArquivoInvalidoError } from './errors'
+import { ImportacaoArquivoInvalidoError, ImportacaoArquivoMuitoGrandeError } from './errors'
 import { ImportacaoMatriculaModel } from './model'
 import { ImportacaoMatriculaService } from './service'
 
@@ -55,8 +55,9 @@ async function extrairArquivoDoFormData(request: Request): Promise<File> {
   const maxSizeBytes = env.MAX_FILE_SIZE_MB * 1024 * 1024
 
   if (file.size > maxSizeBytes) {
-    throw new ImportacaoArquivoInvalidoError(
-      `Arquivo excede o tamanho máximo de ${env.MAX_FILE_SIZE_MB}MB (tamanho: ${(file.size / (1024 * 1024)).toFixed(1)}MB)`,
+    throw new ImportacaoArquivoMuitoGrandeError(
+      env.MAX_FILE_SIZE_MB,
+      (file.size / (1024 * 1024)).toFixed(1),
     )
   }
 
@@ -237,6 +238,7 @@ export const importacaoMatriculaRoutes = new Elysia({
       response: {
         201: 'successImport',
         400: 'validationError',
+        413: 'fileTooLargeError',
         503: 'concurrentError',
       },
     },

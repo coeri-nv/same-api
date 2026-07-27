@@ -9,6 +9,9 @@ import {
   importReport as importReportTable,
   matricula as matriculaTable,
 } from '@/database/schema'
+import { AppError } from '@/errors/AppError'
+import { ErrorCode } from '@/errors/error-codes'
+import { HttpStatusCode } from '@/errors/http-status-codes'
 import { clearProcessing, setProcessing } from '@/modules/health/processing'
 import { formatDateISO, parseDateFlexivel } from '@/validation/parse-date'
 import { sanitizeString } from '@/validation/sanitize'
@@ -169,6 +172,7 @@ export abstract class ImportacaoMatriculaService {
     let reportId: null | string = null
     const startTime = Date.now()
     const erros: ErroLinha[] = []
+    let transacaoIniciada = false
 
     try {
       // --- 1. Parse do XLSX ---
@@ -261,6 +265,7 @@ export abstract class ImportacaoMatriculaService {
       let processedRows = 0
 
       await db.transaction(async (tx) => {
+        transacaoIniciada = true
         // Remove registros antigos (FK cascade cuida das matrículas)
         await tx.delete(matriculaTable)
         await tx.delete(estudanteTable)
@@ -325,6 +330,9 @@ export abstract class ImportacaoMatriculaService {
         })),
       )
 
+      // Quantos cursos foram criados durante esta importação
+      const coursesCreated = cursoCache.size - cursosExistentes.length
+
       // A transação foi concluída → status 'success' mesmo com erros de linha
       await ImportReportRepository.update(reportId, {
         durationMs,
@@ -337,6 +345,7 @@ export abstract class ImportacaoMatriculaService {
       })
 
       return {
+        coursesCreated,
         durationMs,
         errors: erros.map((e) => ({
           column: e.column,
@@ -354,8 +363,10 @@ export abstract class ImportacaoMatriculaService {
         totalRows: rawData.length,
       }
     } catch (error) {
-      // Erro fatal — a transação já foi revertida (rollback automático)
-      // Os dados estão de volta ao estado anterior à importação.
+      // Erro fatal — a transação foi revertida (rollback automático do PostgreSQL)
+      // se `transacaoIniciada === true`, o banco já voltou ao estado anterior.
+      // Se `transacaoIniciada === false`, o erro ocorreu antes de qualquer
+      // modificação no banco (nada a reverter).
       if (reportId) {
         const durationMs = Date.now() - startTime
         const errorMessage = error instanceof Error ? error.message : String(error)
@@ -384,7 +395,26 @@ export abstract class ImportacaoMatriculaService {
         })
       }
 
-      throw error
+      // Se a transação foi iniciada, o PostgreSQL já fez rollback automático.
+      // Encapsulamos o erro original com rollback para a API responder
+      // explicitamente.
+      if (
+        error instanceof AppError &&
+        typeof error.details === 'object' &&
+        error.details !== null
+      ) {
+        // Mutação segura: todas as classes de erro passam { rollback } como objeto
+        ;(error.details as Record<string, unknown>).rollback = transacaoIniciada
+        throw error
+      }
+
+      // Erro genérico (não AppError ou sem details) — encapsula em AppError
+      throw new AppError(
+        ErrorCode.INTERNAL_ERROR,
+        error instanceof Error ? error.message : String(error),
+        HttpStatusCode.INTERNAL_SERVER_ERROR,
+        { rollback: transacaoIniciada },
+      )
     } finally {
       importacaoEmAndamento = false
       clearProcessing()

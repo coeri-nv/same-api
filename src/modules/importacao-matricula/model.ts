@@ -304,11 +304,19 @@ const validationError = t.Object(
   },
 )
 
+const rollbackDetails = t.Object({
+  rollback: t.Boolean({
+    description:
+      'Indica se houve rollback no banco de dados (false = erro antes de qualquer modificação)',
+    examples: [false],
+  }),
+})
+
 const concurrentError = t.Object(
   {
     error: t.Object({
       code: t.Literal('IMPORTACAO_CONCORRENTE'),
-      details: t.Null(),
+      details: rollbackDetails,
       message: t.Literal('Já existe uma importação em andamento. Aguarde a conclusão.'),
       statusCode: t.Literal(503),
     }),
@@ -316,6 +324,17 @@ const concurrentError = t.Object(
   },
   {
     description: 'Erro quando já existe uma importação em andamento',
+    examples: [
+      {
+        error: {
+          code: 'IMPORTACAO_CONCORRENTE',
+          details: { rollback: false },
+          message: 'Já existe uma importação em andamento. Aguarde a conclusão.',
+          statusCode: 503,
+        },
+        success: false,
+      },
+    ],
   },
 )
 
@@ -326,7 +345,7 @@ const reportNotFoundError = t.Object(
         description: 'Código de erro indicando que o relatório não foi encontrado',
         examples: ['IMPORTACAO_REPORT_NOT_FOUND'],
       }),
-      details: t.Null({ description: 'Sem detalhes adicionais' }),
+      details: rollbackDetails,
       message: t.Literal('Relatório de importação não encontrado', {
         description: 'Mensagem de erro em português',
         examples: ['Relatório de importação não encontrado'],
@@ -344,9 +363,44 @@ const reportNotFoundError = t.Object(
       {
         error: {
           code: 'IMPORTACAO_REPORT_NOT_FOUND',
-          details: null,
+          details: { rollback: false },
           message: 'Relatório de importação não encontrado',
           statusCode: 404,
+        },
+        success: false,
+      },
+    ],
+  },
+)
+
+const fileTooLargeError = t.Object(
+  {
+    error: t.Object({
+      code: t.Literal('IMPORTACAO_ARQUIVO_MUITO_GRANDE', {
+        description: 'Código de erro indicando que o arquivo excede o tamanho máximo permitido',
+        examples: ['IMPORTACAO_ARQUIVO_MUITO_GRANDE'],
+      }),
+      details: rollbackDetails,
+      message: t.String({
+        description: 'Mensagem de erro informando o tamanho máximo e o tamanho atual do arquivo',
+        examples: ['Arquivo excede o tamanho máximo de 50MB (tamanho: 65.3MB)'],
+      }),
+      statusCode: t.Literal(413, {
+        description: 'Status HTTP 413 Payload Too Large',
+        examples: [413],
+      }),
+    }),
+    success: t.Literal(false),
+  },
+  {
+    description: 'Erro 413 retornado quando o arquivo XLSX excede o tamanho máximo configurado',
+    examples: [
+      {
+        error: {
+          code: 'IMPORTACAO_ARQUIVO_MUITO_GRANDE',
+          details: { rollback: false },
+          message: 'Arquivo excede o tamanho máximo de 50MB (tamanho: 65.3MB)',
+          statusCode: 413,
         },
         success: false,
       },
@@ -400,6 +454,10 @@ const importErrorEntry = t.Object(
 
 const importResult = t.Object(
   {
+    coursesCreated: t.Integer({
+      description: 'Quantidade de novos cursos criados durante a importação',
+      examples: [3],
+    }),
     durationMs: t.Number({
       description: 'Duração total da importação em milissegundos',
       examples: [1234],
@@ -437,6 +495,7 @@ const importResult = t.Object(
     description: 'Resultado da importação de matrículas',
     examples: [
       {
+        coursesCreated: 3,
         durationMs: 1234,
         errors: [
           {
@@ -479,6 +538,7 @@ export const ImportacaoMatriculaModel = new Elysia({
   name: 'ImportacaoMatriculaModel',
 }).model({
   concurrentError,
+  fileTooLargeError,
   reportNotFoundError,
   successImport,
   successReportDetail,
