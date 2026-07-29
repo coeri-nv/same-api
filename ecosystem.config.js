@@ -34,9 +34,11 @@ module.exports = {
       // ── Ambiente ───────────────────────────────────────────────────
       env: {
         NODE_ENV: 'production',
+        PORT: '8081',
       },
       env_development: {
         NODE_ENV: 'development',
+        PORT: '3001',
       },
 
       // ── Memory / Restart ───────────────────────────────────────────

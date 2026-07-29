@@ -179,19 +179,11 @@ else
   ENV_OK=false
 fi
 
-# Verificar NODE_ENV
-if grep -q "NODE_ENV=development" .env 2>/dev/null; then
-  warn "NODE_ENV=development no .env"
-  info "O PM2 vai sobrescrever para production automaticamente"
-fi
-
-# Extrair PORT
-PORT=$(grep "^PORT=" .env 2>/dev/null | cut -d= -f2 || echo "3001")
-if [ -n "$PORT" ]; then
-  success "PORT=${PORT}"
-else
-  info "PORT não configurada — usará padrão 3001"
-  PORT=3001
+# PORT é definida pelo PM2 (ecosystem.config.js)
+# O .env não deve conter PORT para evitar conflitos
+PORT_ENV=$(grep "^PORT=" .env 2>/dev/null | cut -d= -f2 || echo "")
+if [ -n "$PORT_ENV" ]; then
+  warn "PORT=${PORT_ENV} encontrada no .env — remova esta linha, o PM2 gerencia a porta"
 fi
 
 echo ""
@@ -302,12 +294,12 @@ if pm2 show same-api 2>/dev/null | grep -q "online"; then
   pm2 show same-api 2>/dev/null | grep -E "status|uptime|memory" || true
   echo ""
 
-  # Health check HTTP
-  PORT="${PORT:-3001}"
-  if curl -sf "http://localhost:${PORT}/health" &>/dev/null; then
-    success "Health check: http://localhost:${PORT}/health (ok)"
+  # Health check HTTP — produção sempre usa a porta do PM2
+  PORT_PROD=8081
+  if curl -sf "http://localhost:${PORT_PROD}/health" &>/dev/null; then
+    success "Health check: http://localhost:${PORT_PROD}/health (ok)"
   else
-    warn "Health check não respondeu em http://localhost:${PORT}"
+    warn "Health check não respondeu em http://localhost:${PORT_PROD}"
     hint "Verifique: pm2 logs same-api"
   fi
 
@@ -316,9 +308,10 @@ if pm2 show same-api 2>/dev/null | grep -q "online"; then
   echo -e "${GREEN}${BOLD}║    ✅ SETUP CONCLUÍDO COM SUCESSO!                ║${NC}"
   echo -e "${GREEN}${BOLD}╚═══════════════════════════════════════════════════╝${NC}"
   echo ""
-  echo -e "  ${CYAN}URL:${NC}      http://localhost:${PORT}"
-  echo -e "  ${CYAN}Docs:${NC}     http://localhost:${PORT}/docs"
-  echo -e "  ${CYAN}Health:${NC}   http://localhost:${PORT}/health"
+  echo -e "  ${CYAN}URL:${NC}      http://localhost:${PORT_PROD}"
+  echo -e "  ${CYAN}Docs:${NC}     http://localhost:${PORT_PROD}/docs"
+  echo -e "  ${CYAN}Health:${NC}   http://localhost:${PORT_PROD}/health"
+  echo -e "  ${YELLOW}${BOLD}  ⚠️  Porta gerenciada pelo PM2 (ecosystem.config.js)${NC}"
   echo ""
   echo -e "  ${BOLD}Comandos:${NC}"
   echo "    pm2 status            → Status"

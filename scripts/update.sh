@@ -230,12 +230,12 @@ if pm2 show same-api 2>/dev/null | grep -q "online"; then
   pm2 show same-api 2>/dev/null | grep -E "status|uptime|memory" || true
   echo ""
 
-  # Health check HTTP
-  PORT=$(grep "^PORT=" .env 2>/dev/null | cut -d= -f2 || echo "3001")
-  if curl -sf "http://localhost:${PORT}/health" &>/dev/null; then
-    success "Health check: http://localhost:${PORT}/health (ok)"
+  # Health check HTTP — produção sempre usa a porta do PM2
+  PORT_PROD=8081
+  if curl -sf "http://localhost:${PORT_PROD}/health" &>/dev/null; then
+    success "Health check: http://localhost:${PORT_PROD}/health (ok)"
   else
-    warn "Health check não respondeu em http://localhost:${PORT}"
+    warn "Health check não respondeu em http://localhost:${PORT_PROD}"
     hint "Verifique: pm2 logs same-api"
   fi
 
