@@ -1,6 +1,7 @@
 import { faker } from '@faker-js/faker/locale/pt_BR'
 
 import { env } from '@/env'
+import { batchInsertWithReturning } from '@/utils/batch-insert'
 
 import { closePool, db } from './client'
 import { calendario, curso, estudante, frequencia, matricula } from './schema'
@@ -224,7 +225,7 @@ function generateEstudantes(count: number) {
     estudantes.push({
       celular: maybeCelular(),
       email: gerarEmailUnico(nome),
-      nome,
+      nome: nome.toUpperCase(),
       nomeSocial: maybeNomeSocial(),
     })
   }
@@ -251,7 +252,7 @@ function generateEstudantes(count: number) {
       estudantes.push({
         celular: maybeCelular(),
         email: gerarEmailUnico(nome),
-        nome,
+        nome: nome.toUpperCase(),
         nomeSocial: maybeNomeSocial(),
       })
     }
@@ -349,6 +350,140 @@ const CLASSES = ['A', 'B', 'C', 'D', 'E']
 interface CursoSeedComId extends CursoSeed {
   id: string
 }
+
+interface FrequenciaInsert {
+  aulasPeriodo: number
+  classe: null | string
+  cursoId: string
+  emailInstitucional: null | string
+  estudanteId: string
+  faltas: number
+  matriculaId: string
+  percentualFaltasNoPeriodo: null | number
+  percentualFaltasTotal: null | number
+  professor: string
+  quantidadeAulas: null | number
+  situacaoUC: string
+  unidadeCurricular: string
+}
+
+interface MatriculaSeedComId {
+  atividadeComplementar: boolean
+  codigoMatricula: string
+  cursoId: string
+  dataIngresso: string
+  dataProvavelConclusao: string
+  estagio: boolean
+  estudanteId: string
+  id: string
+  integralizacaoPorcentagemDisciplinas: number
+  periodoAtual: number
+  periodoEntrada: string
+  situacao: string
+  tcc: boolean
+  ultimaModificacaoStatus: Date | null
+  updatedAt: Date
+}
+
+// ---------------------------------------------------------------------------
+// Technical limits & validação para dados massivos
+// ---------------------------------------------------------------------------
+//
+// Limites do PostgreSQL:
+//   - Máx. parâmetros por query: 65.535 (wire protocol)
+//     → Com BATCH_SIZE=50 e ~17 colunas na matrícula: 850 params/batch ✅
+//     → Batch máximo seguro sem estourar: floor(65535 / colunas) ≈ 3800 linhas
+//   - Máx. colunas por tabela: 1.600 (limitado pelo tamanho do tuple ~8KB)
+//   - Máx. linhas por INSERT: não há limite explícito (só o de parâmetros)
+//   - Espaço em disco: único limitante real para o volume total de dados
+//
+// Limites do Bun runtime:
+//   - Máx. tamanho de array: 2³²-1 ≈ 4.3 bilhões de elementos
+//   - Máx. string: ~4 GB (pode causar OOM em casos extremos)
+//   - Memória heap padrão: ~4 GB (configurável via --max-old-space-size)
+//
+// Limites da geração de dados do seed:
+//   - TOTAL_MATRICULAS ≤ TOTAL_ESTUDANTES × quant_cursos (12)
+//     Pois a UNIQUE CONSTRAINT (estudante_id, curso_id) impede o mesmo
+//     estudante de ter duas matrículas no mesmo curso.
+//   - Geração de nomes: faker pt_BR tem milhares de combinações de
+//     primeiro + último nome. Acima de ~50.000 o loop pode começar a
+//     desacelerar devido a colisões no Set de nomes únicos.
+//   - Emails únicos garantidos via Set + fallback com uuid.
+// ---------------------------------------------------------------------------
+
+/**
+ * Gera registros de frequência para uma amostra das matrículas.
+ * Para cada matrícula selecionada, gera de 1 a 3 unidades curriculares
+ * com dados realistas de faltas, aulas e percentuais.
+ */
+function generateFrequencias(matriculas: MatriculaSeedComId[]): FrequenciaInsert[] {
+  const usedCombinations = new Set<string>()
+  const records: FrequenciaInsert[] = []
+
+  // Seleciona uma amostra representativa das matrículas
+  const sampleSize = Math.min(Math.floor(matriculas.length * 0.15), 60)
+  const step = Math.max(1, Math.floor(matriculas.length / sampleSize))
+  const sampledMatriculas: MatriculaSeedComId[] = []
+
+  for (let i = 0; i < matriculas.length && sampledMatriculas.length < sampleSize; i += step) {
+    sampledMatriculas.push(matriculas[i])
+  }
+
+  for (const mat of sampledMatriculas) {
+    // Cada matrícula tem de 1 a 3 UCs
+    const ucCount = randomInt(1, 3)
+    const shuffledUCs = faker.helpers.shuffle([...UNIDADES_CURRICULARES]).slice(0, ucCount)
+
+    for (const uc of shuffledUCs) {
+      const key = `${mat.id}:${uc}`
+      if (usedCombinations.has(key)) continue
+      usedCombinations.add(key)
+
+      const aulasPeriodo = faker.helpers.arrayElement([36, 54, 60, 72, 80, 90])
+      const faltas = randomInt(0, Math.min(aulasPeriodo, 25))
+      const quantidadeAulas = aulasPeriodo + randomInt(0, 10)
+
+      const percentualPeriodo = Number.parseFloat(((faltas / aulasPeriodo) * 100).toFixed(2))
+      const percentualTotal = Number.parseFloat(
+        ((faltas / Math.max(quantidadeAulas, 1)) * 100).toFixed(2),
+      )
+
+      const situacaoUC =
+        faltas / aulasPeriodo > 0.25 ? 'Em curso' : faker.helpers.arrayElement([...SITUACOES_UC])
+
+      const hasEmail = faker.datatype.boolean({ probability: 0.7 })
+
+      records.push({
+        aulasPeriodo,
+        classe: faker.helpers.arrayElement(CLASSES),
+        cursoId: mat.cursoId,
+        emailInstitucional: hasEmail
+          ? faker.internet.email({
+              firstName: faker.person.firstName(),
+              lastName: faker.person.lastName(),
+              provider: 'instituicao.edu',
+            })
+          : null,
+        estudanteId: mat.estudanteId,
+        faltas,
+        matriculaId: mat.id,
+        percentualFaltasNoPeriodo: percentualPeriodo,
+        percentualFaltasTotal: percentualTotal,
+        professor: faker.helpers.arrayElement(PROFESSORES).toUpperCase(),
+        quantidadeAulas,
+        situacaoUC,
+        unidadeCurricular: uc,
+      })
+    }
+  }
+
+  return records
+}
+
+// ---------------------------------------------------------------------------
+// Frequencias
+// ---------------------------------------------------------------------------
 
 function generateMatriculas(estudanteIds: string[], cursos: CursoSeedComId[], count: number) {
   const usedCombinations = new Set<string>()
@@ -594,186 +729,6 @@ function gerarMatriculasEmRisco(
 }
 
 // ---------------------------------------------------------------------------
-// Technical limits & validação para dados massivos
-// ---------------------------------------------------------------------------
-//
-// Limites do PostgreSQL:
-//   - Máx. parâmetros por query: 65.535 (wire protocol)
-//     → Com BATCH_SIZE=50 e ~17 colunas na matrícula: 850 params/batch ✅
-//     → Batch máximo seguro sem estourar: floor(65535 / colunas) ≈ 3800 linhas
-//   - Máx. colunas por tabela: 1.600 (limitado pelo tamanho do tuple ~8KB)
-//   - Máx. linhas por INSERT: não há limite explícito (só o de parâmetros)
-//   - Espaço em disco: único limitante real para o volume total de dados
-//
-// Limites do Bun runtime:
-//   - Máx. tamanho de array: 2³²-1 ≈ 4.3 bilhões de elementos
-//   - Máx. string: ~4 GB (pode causar OOM em casos extremos)
-//   - Memória heap padrão: ~4 GB (configurável via --max-old-space-size)
-//
-// Limites da geração de dados do seed:
-//   - TOTAL_MATRICULAS ≤ TOTAL_ESTUDANTES × quant_cursos (12)
-//     Pois a UNIQUE CONSTRAINT (estudante_id, curso_id) impede o mesmo
-//     estudante de ter duas matrículas no mesmo curso.
-//   - Geração de nomes: faker pt_BR tem milhares de combinações de
-//     primeiro + último nome. Acima de ~50.000 o loop pode começar a
-//     desacelerar devido a colisões no Set de nomes únicos.
-//   - Emails únicos garantidos via Set + fallback com uuid.
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// Batch insert helper — evita o erro PostgreSQL "bind message has N parameter formats but 0 parameters"
-// ao inserir muitos registros de uma vez. Divide os dados em lotes (batches) menores.
-// ---------------------------------------------------------------------------
-
-const BATCH_SIZE = 50
-
-interface FrequenciaInsert {
-  aulasPeriodo: number
-  classe: null | string
-  cursoId: string
-  emailInstitucional: null | string
-  estudanteId: string
-  faltas: number
-  matriculaId: string
-  percentualFaltasNoPeriodo: null | number
-  percentualFaltasTotal: null | number
-  professor: string
-  quantidadeAulas: null | number
-  situacaoUC: string
-  unidadeCurricular: string
-}
-
-// ---------------------------------------------------------------------------
-// Frequencias
-// ---------------------------------------------------------------------------
-
-interface MatriculaSeedComId {
-  atividadeComplementar: boolean
-  codigoMatricula: string
-  cursoId: string
-  dataIngresso: string
-  dataProvavelConclusao: string
-  estagio: boolean
-  estudanteId: string
-  id: string
-  integralizacaoPorcentagemDisciplinas: number
-  periodoAtual: number
-  periodoEntrada: string
-  situacao: string
-  tcc: boolean
-  ultimaModificacaoStatus: Date | null
-  updatedAt: Date
-}
-
-/**
- * Insere dados em lotes para evitar estourar o limite de parâmetros do PostgreSQL.
- *
- * O erro "bind message has N parameter formats but 0 parameters" (08P01) ocorre
- * quando o Drizzle ORM gera uma única instrução INSERT com muitos placeholders
- * e há inconsistência entre placeholders e parâmetros reais, especialmente com
- * valores `null` em colunas opcionais (ex: `ultimaModificacaoStatus`).
- *
- * Dividindo em lotes menores (ex: 50 registros), cada instrução tem poucos
- * parâmetros e o problema é evitado.
- */
-// Necessário usar `any` porque o tipo da tabela Drizzle é complexo e dinâmico
-// Pois o tipo da tabela Drizzle (`PgTableWithColumns`) é genérico e complexo, e o `any`
-// permite passar qualquer schema de tabela sem erros de tipo em um helper genérico.
-async function batchInsert(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  table: any,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  data: any[],
-  batchSize: number = BATCH_SIZE,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-): Promise<any[]> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const allResults: any[] = []
-
-  for (let i = 0; i < data.length; i += batchSize) {
-    const chunk = data.slice(i, i + batchSize)
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const results = (await db.insert(table).values(chunk).returning()) as any[]
-    allResults.push(...results)
-
-    const progress = Math.min(i + batchSize, data.length)
-    process.stdout.write(`\r   🔄 ${progress}/${data.length}`)
-  }
-
-  process.stdout.write('\n')
-  return allResults
-}
-
-/**
- * Gera registros de frequência para uma amostra das matrículas.
- * Para cada matrícula selecionada, gera de 1 a 3 unidades curriculares
- * com dados realistas de faltas, aulas e percentuais.
- */
-function generateFrequencias(matriculas: MatriculaSeedComId[]): FrequenciaInsert[] {
-  const usedCombinations = new Set<string>()
-  const records: FrequenciaInsert[] = []
-
-  // Seleciona uma amostra representativa das matrículas
-  const sampleSize = Math.min(Math.floor(matriculas.length * 0.15), 60)
-  const step = Math.max(1, Math.floor(matriculas.length / sampleSize))
-  const sampledMatriculas: MatriculaSeedComId[] = []
-
-  for (let i = 0; i < matriculas.length && sampledMatriculas.length < sampleSize; i += step) {
-    sampledMatriculas.push(matriculas[i])
-  }
-
-  for (const mat of sampledMatriculas) {
-    // Cada matrícula tem de 1 a 3 UCs
-    const ucCount = randomInt(1, 3)
-    const shuffledUCs = faker.helpers.shuffle([...UNIDADES_CURRICULARES]).slice(0, ucCount)
-
-    for (const uc of shuffledUCs) {
-      const key = `${mat.id}:${uc}`
-      if (usedCombinations.has(key)) continue
-      usedCombinations.add(key)
-
-      const aulasPeriodo = faker.helpers.arrayElement([36, 54, 60, 72, 80, 90])
-      const faltas = randomInt(0, Math.min(aulasPeriodo, 25))
-      const quantidadeAulas = aulasPeriodo + randomInt(0, 10)
-
-      const percentualPeriodo = Number.parseFloat(((faltas / aulasPeriodo) * 100).toFixed(2))
-      const percentualTotal = Number.parseFloat(
-        ((faltas / Math.max(quantidadeAulas, 1)) * 100).toFixed(2),
-      )
-
-      const situacaoUC =
-        faltas / aulasPeriodo > 0.25 ? 'Em curso' : faker.helpers.arrayElement([...SITUACOES_UC])
-
-      const hasEmail = faker.datatype.boolean({ probability: 0.7 })
-
-      records.push({
-        aulasPeriodo,
-        classe: faker.helpers.arrayElement(CLASSES),
-        cursoId: mat.cursoId,
-        emailInstitucional: hasEmail
-          ? faker.internet.email({
-              firstName: faker.person.firstName(),
-              lastName: faker.person.lastName(),
-              provider: 'instituicao.edu',
-            })
-          : null,
-        estudanteId: mat.estudanteId,
-        faltas,
-        matriculaId: mat.id,
-        percentualFaltasNoPeriodo: percentualPeriodo,
-        percentualFaltasTotal: percentualTotal,
-        professor: faker.helpers.arrayElement(PROFESSORES),
-        quantidadeAulas,
-        situacaoUC,
-        unidadeCurricular: uc,
-      })
-    }
-  }
-
-  return records
-}
-
-// ---------------------------------------------------------------------------
 // Main seed
 // ---------------------------------------------------------------------------
 
@@ -831,17 +786,23 @@ async function seed() {
     // Seed Calendarios
     const calendariosData = generateCalendarios()
     console.log('📅 Inserindo calendários...')
-    const insertedCalendarios = await batchInsert(calendario, calendariosData)
+    const insertedCalendarios = await batchInsertWithReturning(calendario, calendariosData, {
+      showProgress: true,
+    })
 
     // Seed Cursos
     const cursosData = generateCursos()
     console.log('📚 Inserindo cursos...')
-    const insertedCursos = await batchInsert(curso, cursosData)
+    const insertedCursos = await batchInsertWithReturning(curso, cursosData, {
+      showProgress: true,
+    })
 
     // Seed Estudantes
     const estudantesData = generateEstudantes(TOTAL_ESTUDANTES)
     console.log('👤 Inserindo estudantes...')
-    const insertedEstudantes = await batchInsert(estudante, estudantesData)
+    const insertedEstudantes = await batchInsertWithReturning(estudante, estudantesData, {
+      showProgress: true,
+    })
 
     // Seed Matriculas
     const estudanteIds = insertedEstudantes.map((e) => e.id)
@@ -868,12 +829,16 @@ async function seed() {
 
     const matriculasData = generateMatriculas(estudanteIds, cursosComId, matriculasAlvo)
     console.log('📝 Inserindo matrículas...')
-    const insertedMatriculas = await batchInsert(matricula, matriculasData)
+    const insertedMatriculas = await batchInsertWithReturning(matricula, matriculasData, {
+      showProgress: true,
+    })
 
     // Seed Frequencias
     const frequenciasData = generateFrequencias(insertedMatriculas)
     console.log('📊 Inserindo frequências...')
-    const insertedFrequencias = await batchInsert(frequencia, frequenciasData)
+    const insertedFrequencias = await batchInsertWithReturning(frequencia, frequenciasData, {
+      showProgress: true,
+    })
 
     // Resumo
     console.log('\n📊 Resumo:')

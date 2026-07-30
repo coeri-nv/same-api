@@ -9,6 +9,7 @@ import { cursoRoutes } from '@/modules/curso'
 import { estudanteRoutes } from '@/modules/estudante'
 import { frequenciaRoutes } from '@/modules/frequencia'
 import { healthRoutes } from '@/modules/health'
+import { importacaoFrequenciaRoutes } from '@/modules/importacao-frequencia'
 import { importacaoMatriculaRoutes } from '@/modules/importacao-matricula'
 import { manutencaoRoutes } from '@/modules/manutencao'
 import { matriculaRoutes } from '@/modules/matricula'
@@ -89,6 +90,7 @@ const app = new Elysia({
   .use(matriculaRoutes)
   .use(calendarioRoutes)
   .use(manutencaoRoutes)
+  .use(importacaoFrequenciaRoutes)
   .use(importacaoMatriculaRoutes)
   .listen({
     port: env.PORT,

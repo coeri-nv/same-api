@@ -5,6 +5,7 @@ import { db } from '@/database/client'
 import {
   curso as cursoTable,
   estudante as estudanteTable,
+  frequencia as frequenciaTable,
   importReportError as importReportErrorTable,
   importReport as importReportTable,
   matricula as matriculaTable,
@@ -13,6 +14,7 @@ import { AppError } from '@/errors/AppError'
 import { ErrorCode } from '@/errors/error-codes'
 import { HttpStatusCode } from '@/errors/http-status-codes'
 import { clearProcessing, setProcessing } from '@/modules/health/processing'
+import { batchInsert } from '@/utils/batch-insert'
 import { formatDateISO, parseDateFlexivel } from '@/validation/parse-date'
 import { sanitizeString } from '@/validation/sanitize'
 
@@ -87,8 +89,7 @@ type TxClient = Parameters<Parameters<typeof db.transaction>[0]>[0]
 
 const ImportReportRepository = {
   async addManyErrors(data: CreateImportReportErrorDTO[]) {
-    if (data.length === 0) return
-    await db.insert(importReportErrorTable).values(data)
+    await batchInsert(importReportErrorTable, data)
   },
 
   async create(data: CreateImportReportDTO) {
@@ -266,7 +267,8 @@ export abstract class ImportacaoMatriculaService {
 
       await db.transaction(async (tx) => {
         transacaoIniciada = true
-        // Remove registros antigos (FK cascade cuida das matrículas)
+        // Remove registros antigos (ordem explícita para clareza, sem depender só de CASCADE)
+        await tx.delete(frequenciaTable)
         await tx.delete(matriculaTable)
         await tx.delete(estudanteTable)
 

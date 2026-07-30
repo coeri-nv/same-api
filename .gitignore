@@ -54,8 +54,9 @@ package-lock.json
 pnpm-lock.yaml
 pnpm-workspace.yaml
 
-# XLSX gerado pelo script de geração de matrículas
+# XLSX gerado pelos scripts de geração
 matriculas_para_importar*.xlsx
+frequencias_para_importar*.xlsx
 ~$*.xlsx
 
 # PM2

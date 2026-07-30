@@ -2,14 +2,14 @@
  * Gera um arquivo XLSX com dados de matrículas para teste da importação.
  *
  * Uso:
- *   bun run scripts/gerar-xlsx.ts [quantidade] [flags]
+ *   bun run scripts/gerar-xlsx-matriculas.ts [quantidade] [flags]
+ *   bun run gerar:matriculas -- [quantidade] [flags]    # via script do package.json
  *
  * Exemplos:
- *   bun run scripts/gerar-xlsx.ts                          # 10.000 linhas (padrão)
- *   bun run scripts/gerar-xlsx.ts 500                      # 500 linhas
- *   bun run gerar:xlsx -- 500                              # via script do package.json
- *   bun run scripts/gerar-xlsx.ts 500 --erro-email 5       # 5% com email inválido
- *   bun run scripts/gerar-xlsx.ts --erro-nome 3 --erro-matricula 10
+ *   bun run gerar:matriculas                             # 10.000 linhas (padrão)
+ *   bun run gerar:matriculas -- 500                      # 500 linhas
+ *   bun run gerar:matriculas -- 500 --erro-email 5       # 5% com email inválido
+ *   bun run gerar:matriculas -- --erro-nome 3 --erro-matricula 10
  *
  * Flags de erro (percentual 0-100):
  *   --erro-email           Email inválido (sem @)
@@ -178,8 +178,8 @@ function parseArgs(): { erros: ErrosConfig; quantidade: number } {
       if (!Number.isFinite(parsed) || parsed < 1) {
         console.error(`
 \x1b[31m❌ Quantidade inválida: "${arg}"\x1b[0m
-\x1b[33mUso: bun run scripts/gerar-xlsx.ts [quantidade] [flags]\x1b[0m
-\x1b[33m       bun run scripts/gerar-xlsx.ts --help\x1b[0m
+\x1b[33mUso: bun run scripts/gerar-xlsx-matriculas.ts [quantidade] [flags]\x1b[0m
+\x1b[33m       bun run scripts/gerar-xlsx-matriculas.ts --help\x1b[0m
 `)
         process.exit(1)
       }
@@ -194,7 +194,7 @@ function parseArgs(): { erros: ErrosConfig; quantidade: number } {
 /**
  * Parseia argumentos da linha de comando.
  * Suporta:
- *   bun run scripts/gerar-xlsx.ts [quantidade] [flags]
+ *   bun run scripts/gerar-xlsx-matriculas.ts [quantidade] [flags]
  *
  * Flags:
  *   --erro-email <pct>
@@ -208,8 +208,8 @@ function parseArgs(): { erros: ErrosConfig; quantidade: number } {
  *   --erro-curso <pct>
  *
  * Exemplos:
- *   bun run scripts/gerar-xlsx.ts 500 --erro-email 5 --erro-nome 3
- *   bun run scripts/gerar-xlsx.ts --erro-matricula 10
+ *   bun run scripts/gerar-xlsx-matriculas.ts 500 --erro-email 5 --erro-nome 3
+ *   bun run scripts/gerar-xlsx-matriculas.ts --erro-matricula 10
  */
 function showHelp(): never {
   const erroFlags = ERROR_INJECTORS.map(
@@ -217,11 +217,11 @@ function showHelp(): never {
   ).join('\n')
 
   console.log(`
-\x1b[1mGERADOR DE PLANILHA XLSX PARA IMPORTAÇÃO\x1b[0m
+\x1b[1mGERADOR DE PLANILHA XLSX PARA IMPORTAÇÃO DE MATRÍCULAS\x1b[0m
 
 \x1b[33mUso:\x1b[0m
-  bun run scripts/gerar-xlsx.ts [quantidade] [flags]
-  bun run gerar:xlsx -- [quantidade] [flags]
+  bun run scripts/gerar-xlsx-matriculas.ts [quantidade] [flags]
+  bun run gerar:matriculas -- [quantidade] [flags]
 
 \x1b[33mArgumentos:\x1b[0m
   \x1b[36mquantidade\x1b[0m          Número de linhas a gerar (padrão: 10.000)
@@ -230,10 +230,10 @@ function showHelp(): never {
 ${erroFlags}
 
 \x1b[33mExemplos:\x1b[0m
-  bun run scripts/gerar-xlsx.ts                          ${'# 10.000 linhas (padrão)'}
-  bun run scripts/gerar-xlsx.ts 500                      ${'# 500 linhas'}
-  bun run scripts/gerar-xlsx.ts 500 --erro-email 5       ${'# 5% com email inválido'}
-  bun run scripts/gerar-xlsx.ts --erro-nome 3 --erro-matricula 10
+  bun run gerar:matriculas                            ${'# 10.000 linhas (padrão)'}
+  bun run gerar:matriculas -- 500                     ${'# 500 linhas'}
+  bun run gerar:matriculas -- 500 --erro-email 5      ${'# 5% com email inválido'}
+  bun run gerar:matriculas -- --erro-nome 3 --erro-matricula 10
 `)
   process.exit(0)
 }
@@ -668,7 +668,7 @@ function gerarXLSX(linhas: LinhaMatricula[]): void {
 function main() {
   console.log('')
   console.log('╔═══════════════════════════════════════════════════════════════╗')
-  console.log('║        GERADOR DE PLANILHA XLSX PARA IMPORTAÇÃO             ║')
+  console.log('║     GERADOR DE PLANILHA XLSX PARA IMPORTAÇÃO DE MATRÍCULAS  ║')
   console.log('╚═══════════════════════════════════════════════════════════════╝')
   console.log('')
   console.log('📋 Configuração:')

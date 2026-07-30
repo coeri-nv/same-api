@@ -12,7 +12,7 @@
 
 <hr />
 
-**Uma API REST moderna e performática para gestão acadêmica** — construída com Bun + Elysia, TypeScript strict e PostgreSQL, oferecendo CRUD completo de estudantes, cursos, matrículas e calendários acadêmicos, com importação em lote via planilhas XLSX.
+**Uma API REST moderna e performática para gestão acadêmica** — construída com Bun + Elysia, TypeScript strict e PostgreSQL, oferecendo CRUD completo de **estudantes, cursos, matrículas, frequências** e calendários acadêmicos, com importação em lote via planilhas XLSX.
 
 </div>
 
@@ -24,15 +24,18 @@
 <summary><strong>📋 Módulos Principais</strong></summary>
 <br />
 
-| Módulo              | Descrição                                                           | Rotas                                                     |
-| :------------------ | :------------------------------------------------------------------ | :-------------------------------------------------------- |
-| **👤 Estudantes**   | Gestão completa de alunos com email único, nome social e celular    | `GET/POST /estudantes` `GET/PUT/DELETE /estudantes/:id`   |
-| **📚 Cursos**       | Cadastro de cursos com matriz curricular e prazos de integralização | `GET/POST /cursos` `GET/PUT/DELETE /cursos/:id`           |
-| **📝 Matrículas**   | Vínculo estudante-curso com acompanhamento de progresso acadêmico   | `GET/POST /matriculas` `GET/PUT/DELETE /matriculas/:id`   |
-| **📅 Calendário**   | Períodos letivos com data de início/fim por semestre                | `GET/POST /calendarios` `GET/PUT/DELETE /calendarios/:id` |
-| **📥 Importação**   | Importação em lote de matrículas via arquivo `.xlsx`                | `POST /importacoes/matriculas`                            |
-| **🏥 Health Check** | Monitoramento de saúde da API, banco e processamento                | `GET /health`                                             |
-| **📖 Documentação** | Swagger UI interativa gerada automaticamente                        | `GET /docs`                                               |
+| Módulo                        | Descrição                                                              | Rotas                                                                                        |
+| :---------------------------- | :--------------------------------------------------------------------- | :------------------------------------------------------------------------------------------- |
+| **👤 Estudantes**             | Gestão completa de alunos com email único, nome social e celular       | `GET/POST /estudantes` `GET/PUT/DELETE /estudantes/:id`                                      |
+| **📚 Cursos**                 | Cadastro de cursos com matriz curricular e prazos de integralização    | `GET/POST /cursos` `GET/PUT/DELETE /cursos/:id`                                              |
+| **📝 Matrículas**             | Vínculo estudante-curso com acompanhamento de progresso acadêmico      | `GET/POST /matriculas` `GET/PUT/DELETE /matriculas/:id`                                      |
+| **📊 Frequências**            | Registro de faltas por estudante, UC e período                         | `GET/POST /frequencias` `GET/PUT/DELETE /frequencias/:id`                                    |
+| **📅 Calendário**             | Períodos letivos com data de início/fim por semestre                   | `GET/POST /calendarios` `GET/PUT/DELETE /calendarios/:id`                                    |
+| **📥 Importação Matrículas**  | Importação em lote de matrículas via arquivo `.xlsx`                   | `POST /importacoes/matriculas` `GET /importacoes/matriculas/:id` `GET .../errors`            |
+| **📥 Importação Frequências** | Importação em lote de frequências via arquivo `.xlsx`                  | `POST /importacoes/frequencias` `GET /importacoes/frequencias/:id` `GET .../errors`          |
+| **🔧 Manutenção**             | Utilitários de limpeza: deletar cursos/calendários/estudantes em massa | `DELETE /manutencao/cursos` `DELETE /manutencao/calendarios` `DELETE /manutencao/estudantes` |
+| **🏥 Health Check**           | Monitoramento de saúde da API, banco e processamento                   | `GET /health`                                                                                |
+| **📖 Documentação**           | Swagger UI interativa gerada automaticamente                           | `GET /docs`                                                                                  |
 
 </details>
 
@@ -69,15 +72,19 @@ same-api/
 │   ├── database/           # Schema Drizzle, cliente PostgreSQL e seed
 │   ├── errors/             # Error codes, HTTP status codes e AppError
 │   ├── modules/            # Módulos de negócio (DDD-like)
-│   │   ├── estudante/      #   👤 CRUD de estudantes
-│   │   ├── curso/          #   📚 CRUD de cursos
-│   │   ├── matricula/      #   📝 CRUD de matrículas
 │   │   ├── calendario/     #   📅 CRUD de calendários
-│   │   ├── importacao-matricula/  # 📥 Importação XLSX
-│   │   └── health/         #   🏥 Health check
+│   │   ├── curso/          #   📚 CRUD de cursos
+│   │   ├── estudante/      #   👤 CRUD de estudantes
+│   │   ├── frequencia/     #   📊 CRUD de frequências
+│   │   ├── health/         #   🏥 Health check
+│   │   ├── importacao-frequencia/  # 📥 Importação XLSX de frequências
+│   │   ├── importacao-matricula/   # 📥 Importação XLSX de matrículas
+│   │   ├── manutencao/     #   🔧 Utilitários de manutenção
+│   │   ├── matricula/      #   📝 CRUD de matrículas
+│   │   └── ...
 │   ├── plugins/            # Plugins Elysia (rate-limit, DB guard, error handler)
 │   ├── validation/         # Schemas Drizzle-TypeBox, sanitize, validadores
-│   └── utils/              # Utilitários (check-package-manager)
+│   └── utils/              # Utilitários (batch-insert, check-package-manager)
 ├── scripts/                # Scripts auxiliares
 │   ├── check-package-manager.js  # Verificação do gerenciador de pacotes
 │   ├── pm2-setup.sh        #   Deploy completo: verifica ferramentas, .env, build e start
@@ -142,6 +149,16 @@ modules/estudante/
 | `PUT`    | `/matriculas/:id` | Atualiza dados da matrícula |
 | `DELETE` | `/matriculas/:id` | Remove matrícula            |
 
+### 📊 Frequências
+
+| Método   | Rota               | Descrição                           |
+| :------- | :----------------- | :---------------------------------- |
+| `GET`    | `/frequencias`     | Lista todas as frequências          |
+| `GET`    | `/frequencias/:id` | Busca frequência por ID             |
+| `POST`   | `/frequencias`     | Cria um novo registro de frequência |
+| `PUT`    | `/frequencias/:id` | Atualiza dados da frequência        |
+| `DELETE` | `/frequencias/:id` | Remove frequência                   |
+
 ### 📅 Calendários
 
 | Método   | Rota               | Descrição                    |
@@ -154,9 +171,29 @@ modules/estudante/
 
 ### 📥 Importação de Matrículas
 
-| Método | Rota                      | Descrição                              |
-| :----- | :------------------------ | :------------------------------------- |
-| `POST` | `/importacoes/matriculas` | Importa matrículas via arquivo `.xlsx` |
+| Método | Rota                                 | Descrição                              |
+| :----- | :----------------------------------- | :------------------------------------- |
+| `POST` | `/importacoes/matriculas`            | Importa matrículas via arquivo `.xlsx` |
+| `GET`  | `/importacoes/matriculas`            | Lista relatórios de importação         |
+| `GET`  | `/importacoes/matriculas/:id`        | Busca relatório por ID com erros       |
+| `GET`  | `/importacoes/matriculas/:id/errors` | Lista erros de um relatório            |
+
+### 📥 Importação de Frequências
+
+| Método | Rota                                  | Descrição                               |
+| :----- | :------------------------------------ | :-------------------------------------- |
+| `POST` | `/importacoes/frequencias`            | Importa frequências via arquivo `.xlsx` |
+| `GET`  | `/importacoes/frequencias`            | Lista relatórios de importação          |
+| `GET`  | `/importacoes/frequencias/:id`        | Busca relatório por ID com erros        |
+| `GET`  | `/importacoes/frequencias/:id/errors` | Lista erros de um relatório             |
+
+### 🔧 Manutenção
+
+| Método   | Rota                      | Descrição                                         |
+| :------- | :------------------------ | :------------------------------------------------ |
+| `DELETE` | `/manutencao/cursos`      | Apaga todos os cursos sem matrículas vinculadas   |
+| `DELETE` | `/manutencao/calendarios` | Apaga todos os calendários                        |
+| `DELETE` | `/manutencao/estudantes`  | Apaga todos os estudantes (cascade em matrículas) |
 
 ### 🏥 Health Check
 
@@ -190,14 +227,18 @@ A API retorna respostas padronizadas para todos os erros:
 
 **Códigos de erro disponíveis:**
 
-| Categoria         | Códigos                                                                                                                              | Status HTTP |
-| :---------------- | :----------------------------------------------------------------------------------------------------------------------------------- | :---------- |
-| ✅ Validação      | `VALIDATION_ERROR`                                                                                                                   | `400`       |
-| 🔍 Não encontrado | `*_NOT_FOUND`, `NOT_FOUND`                                                                                                           | `404`       |
-| ⚔️ Conflito       | `EMAIL_ALREADY_EXISTS`, `SEMESTRE_ALREADY_EXISTS`, `MATRICULA_CODIGO_CONFLICT`, `CURSO_NOME_MATRIZ_CONFLICT`, `CURSO_HAS_MATRICULAS` | `409`       |
-| 🚦 Limite         | `RATE_LIMIT_EXCEEDED`                                                                                                                | `429`       |
-| 🔒 Indisponível   | `DATABASE_UNAVAILABLE`, `IMPORTACAO_CONCORRENTE`                                                                                     | `503`       |
-| 💥 Genérico       | `INTERNAL_ERROR`                                                                                                                     | `500`       |
+| Categoria           | Códigos                                                                                                                                                                                                                                                          | Status HTTP |
+| :------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------- |
+| Categoria           | Códigos                                                                                                                                                                                                                                                          | Status HTTP |
+| :------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------- |
+| ✅ Validação        | `VALIDATION_ERROR`, `IMPORTACAO_ARQUIVO_INVALIDO`, `IMPORTACAO_COLUNAS_INVALIDAS`                                                                                                                                                                                | `400`       |
+| 🔍 Não encontrado   | `*_NOT_FOUND`, `NOT_FOUND`, `IMPORTACAO_REPORT_NOT_FOUND`                                                                                                                                                                                                        | `404`       |
+| ⚔️ Conflito         | `EMAIL_ALREADY_EXISTS`, `SEMESTRE_ALREADY_EXISTS`, `MATRICULA_CODIGO_CONFLICT`, `CURSO_NOME_MATRIZ_CONFLICT`, `CURSO_HAS_MATRICULAS`, `FREQUENCIA_MATRICULA_UC_CONFLICT`                                                                                         | `409`       |
+| 📦 Arquivo grande   | `IMPORTACAO_ARQUIVO_MUITO_GRANDE`                                                                                                                                                                                                                                | `413`       |
+| 🚦 Limite           | `RATE_LIMIT_EXCEEDED`                                                                                                                                                                                                                                            | `429`       |
+| 🔒 Indisponível     | `DATABASE_UNAVAILABLE`, `IMPORTACAO_CONCORRENTE`                                                                                                                                                                                                                 | `503`       |
+| 🔧 Manutenção       | `MANUTENCAO_CURSOS_FAILED`, `MANUTENCAO_CALENDARIOS_FAILED`, `MANUTENCAO_ESTUDANTES_FAILED`                                                                                                                                                                      | `500`       |
+| 💥 Genérico         | `INTERNAL_ERROR`, `*_NOT_CREATED`, `*_NOT_UPDATED`, `*_NOT_DELETED`, `IMPORTACAO_ARQUIVO_CORROMPIDO`                                                                                                                                                             | `422`/`500` |
 
 > 💡 Mensagens de erro de validação são **traduzidas automaticamente para português** com descrições amigáveis sobre qual campo está incorreto e por quê.
 
@@ -580,39 +621,40 @@ Com o servidor rodando, acesse:
 
 ## 🔧 Scripts Disponíveis
 
-| Script                  | Descrição                                                   |
-| :---------------------- | :---------------------------------------------------------- |
-| `bun run dev`           | 🚀 Inicia servidor em desenvolvimento com hot reload        |
-| `bun run build`         | 📦 Compila para produção (minificado)                       |
-| `bun run start`         | 🏁 Build + executa em produção                              |
-| `bun run compile`       | 🧩 Compila em binário nativo com Bun                        |
-| `bun test`              | 🧪 Executa todos os testes                                  |
-| `bun run coverage`      | 📊 Relatório de cobertura de testes                         |
-| `bun run db:push`       | 📤 Push do schema para o banco                              |
-| `bun run db:generate`   | 📝 Gera migrações                                           |
-| `bun run db:migrate`    | ▶️ Aplica migrações                                         |
-| `bun run db:studio`     | 🖥️ Abre Drizzle Studio (GUI do banco)                       |
-| `bun run db:seed`       | 🌱 Popula banco com dados de exemplo                        |
-| `bun run gerar:xlsx`    | 📋 Gera planilha XLSX para testar importação de matrículas  |
-| `bun run lint`          | 🔍 Verifica código com ESLint                               |
-| `bun run lint:fix`      | 🔧 Corrige problemas automaticamente                        |
-| `bun run format`        | ✨ Formata código com Prettier                              |
-| `bun run format:check`  | ✅ Verifica formatação                                      |
-| `bun run check`         | 🏅 Verificação completa (TS + lint + format + testes)       |
-| `bun run fix`           | 🛠️ Formata + corrige lint                                   |
-| `bun run clean`         | 🧹 Limpa diretórios `dist/`, `logs/` e `temp/`              |
-| `bun run pm2:start`     | 📦 Build + inicia no PM2                                    |
-| `bun run pm2:stop`      | ⏹️ Para a aplicação no PM2                                  |
-| `bun run pm2:restart`   | 🔄 Build + reinicia no PM2                                  |
-| `bun run pm2:delete`    | 🗑️ Remove a aplicação do PM2                                |
-| `bun run pm2:status`    | 📊 Status dos processos                                     |
-| `bun run pm2:logs`      | 📋 Logs em tempo real                                       |
-| `bun run pm2:monit`     | 🖥️ Monitoramento interativo                                 |
-| `bun run pm2:save`      | 💾 Salva lista de processos                                 |
-| `bun run pm2:startup`   | 🚀 Configura restart automático ao ligar o servidor         |
-| `bun run pm2:setup`     | 🚀 Deploy: verifica ferramentas, .env, build e start no PM2 |
-| `bun run pm2:update`    | 🔄 Atualização: git pull + deps + db:push + build + restart |
-| `bun run pm2:uninstall` | 🗑️ Remove app do PM2, limpa logs, build e artefatos         |
+| Script                      | Descrição                                                   |
+| :-------------------------- | :---------------------------------------------------------- |
+| `bun run dev`               | 🚀 Inicia servidor em desenvolvimento com hot reload        |
+| `bun run build`             | 📦 Compila para produção (minificado)                       |
+| `bun run start`             | 🏁 Build + executa em produção                              |
+| `bun run compile`           | 🧩 Compila em binário nativo com Bun                        |
+| `bun test`                  | 🧪 Executa todos os testes                                  |
+| `bun run coverage`          | 📊 Relatório de cobertura de testes                         |
+| `bun run db:push`           | 📤 Push do schema para o banco                              |
+| `bun run db:generate`       | 📝 Gera migrações                                           |
+| `bun run db:migrate`        | ▶️ Aplica migrações                                         |
+| `bun run db:studio`         | 🖥️ Abre Drizzle Studio (GUI do banco)                       |
+| `bun run db:seed`           | 🌱 Popula banco com dados de exemplo                        |
+| `bun run gerar:matriculas`  | 📋 Gera planilha XLSX para testar importação de matrículas  |
+| `bun run gerar:frequencias` | 📊 Gera planilha XLSX para testar importação de frequências |
+| `bun run lint`              | 🔍 Verifica código com ESLint                               |
+| `bun run lint:fix`          | 🔧 Corrige problemas automaticamente                        |
+| `bun run format`            | ✨ Formata código com Prettier                              |
+| `bun run format:check`      | ✅ Verifica formatação                                      |
+| `bun run check`             | 🏅 Verificação completa (TS + lint + format + testes)       |
+| `bun run fix`               | 🛠️ Formata + corrige lint                                   |
+| `bun run clean`             | 🧹 Limpa `dist/`, `logs/`, `temp/` e arquivos XLSX gerados  |
+| `bun run pm2:start`         | 📦 Build + inicia no PM2                                    |
+| `bun run pm2:stop`          | ⏹️ Para a aplicação no PM2                                  |
+| `bun run pm2:restart`       | 🔄 Build + reinicia no PM2                                  |
+| `bun run pm2:delete`        | 🗑️ Remove a aplicação do PM2                                |
+| `bun run pm2:status`        | 📊 Status dos processos                                     |
+| `bun run pm2:logs`          | 📋 Logs em tempo real                                       |
+| `bun run pm2:monit`         | 🖥️ Monitoramento interativo                                 |
+| `bun run pm2:save`          | 💾 Salva lista de processos                                 |
+| `bun run pm2:startup`       | 🚀 Configura restart automático ao ligar o servidor         |
+| `bun run pm2:setup`         | 🚀 Deploy: verifica ferramentas, .env, build e start no PM2 |
+| `bun run pm2:update`        | 🔄 Atualização: git pull + deps + db:push + build + restart |
+| `bun run pm2:uninstall`     | 🗑️ Remove app do PM2, limpa logs, build e artefatos         |
 
 ---
 
@@ -622,11 +664,14 @@ Com o servidor rodando, acesse:
 erDiagram
     ESTUDANTE ||--o{ MATRICULA : possui
     CURSO ||--o{ MATRICULA : oferece
+    MATRICULA ||--o{ FREQUENCIA : registra
+    ESTUDANTE ||--o{ FREQUENCIA : tem
+    CURSO ||--o{ FREQUENCIA : contem
     IMPORT_REPORT ||--o{ IMPORT_REPORT_ERROR : contem
 
     ESTUDANTE {
         uuid id PK
-        varchar nome "Nome completo"
+        varchar nome "Nome completo (maiúsculas)"
         varchar nome_social "Nome social (opcional)"
         varchar email "Email único"
         varchar celular "Celular (opcional)"
@@ -672,6 +717,25 @@ erDiagram
         timestamp updated_at
     }
 
+    FREQUENCIA {
+        uuid id PK
+        uuid estudante_id FK
+        uuid matricula_id FK
+        uuid curso_id FK
+        varchar unidade_curricular "Disciplina cursada"
+        varchar situacao_uc "Em curso | Aprovado por Nota"
+        integer faltas "Quantidade de faltas"
+        integer aulas_periodo "Total de aulas no período"
+        decimal percentual_faltas_no_periodo "% faltas no período (opcional)"
+        integer quantidade_aulas "Total de aulas acumulado (opcional)"
+        decimal percentual_faltas_total "% faltas total (opcional)"
+        varchar classe "Turma (opcional)"
+        varchar professor "Nome do professor"
+        varchar email_institucional "Email institucional (opcional)"
+        timestamp created_at
+        timestamp updated_at
+    }
+
     IMPORT_REPORT {
         uuid id PK
         varchar filename
@@ -704,10 +768,191 @@ erDiagram
 ### 🔑 Índices Únicos
 
 - `estudante.email` — Email único por estudante
+- `frequencia(matricula_id + unidade_curricular)` — Cada matrícula só pode ter uma frequência por unidade curricular
 - `curso(nome + matriz_vinculo)` — Combinação única de nome e matriz
 - `calendario.semestre` — Semestre único (ex: "2026/1")
 - `matricula.codigo_matricula` — Código único de matrícula
 - `matricula(estudante_id + curso_id)` — Cada estudante só pode ter uma matrícula por curso
+
+---
+
+## 📥 Fluxo de Importação
+
+O sistema possui dois módulos de importação via XLSX que **dependem um do outro**:
+
+```mermaid
+flowchart LR
+    subgraph PREPARACAO["Pré-requisitos"]
+        A["🔧 bun run db:seed<br>Popula curso + estudante"]
+    end
+
+    subgraph MATRICULA["Importação de Matrículas"]
+        B["📋 gerar:matriculas<br>Gera XLSX de matrículas"]
+        C["📥 POST /importacoes/matriculas<br>Processa o arquivo"]
+        D["🗑️ Deleta frequências<br>🗑️ Deleta matrículas<br>🗑️ Deleta estudantes<br>🆕 Cria estudantes + matrículas"]
+    end
+
+    subgraph FREQUENCIA["Importação de Frequências"]
+        E["📊 gerar:frequencias<br>Gera XLSX de frequências"]
+        F["📥 POST /importacoes/frequencias<br>Processa o arquivo"]
+        G["🗑️ Deleta frequências anteriores<br>🔍 Busca estudante existente<br>🔍 Busca matrícula existente<br>🆕 Cria frequências"]
+    end
+
+    A -->|cria cursos e estudantes| B
+    B --> C
+    C --> D
+    D -->|estudantes + matrículas criadas| E
+    E --> F
+    F --> G
+```
+
+### 🔗 Dependência entre os módulos
+
+| Módulo             | Precisa existir no banco             | Cria no banco                   |
+| :----------------- | :----------------------------------- | :------------------------------ |
+| Importação         | Cursos + Estudantes + Matrículas     | Cursos, Estudantes e Matrículas |
+| de Matrículas      | (cria tudo do zero)                  | (apaga e recria tudo)           |
+| **Importação**     | **Estudantes + Cursos + Matrículas** | **Frequências** (adiciona)      |
+| **de Frequências** | (não cria, só referencia existentes) | (apaga frequências anteriores)  |
+
+> ⚠️ **A importação de frequências NÃO cria estudantes, cursos ou matrículas.**
+> Ela apenas **busca referências existentes** no banco. Se um estudante não existir,
+> a linha é registrada como erro e a importação continua.
+
+### 🧪 Fluxo de teste completo
+
+```bash
+# 1. Popula o banco com dados de exemplo (cursos, estudantes, matrículas)
+bun run db:seed
+
+# 2. Gera uma planilha de matrículas e importa (opcional — substitui os dados do seed)
+bun run gerar:matriculas -- 500
+# (enviar o arquivo via POST /importacoes/matriculas)
+
+# 3. Gera uma planilha de frequências com base nos estudantes existentes
+bun run gerar:frequencias -- 500
+# (enviar o arquivo via POST /importacoes/frequencias)
+```
+
+### 🧠 Regras de negócio durante a importação
+
+**Importação de matrículas:**
+
+1. 🔥 Apaga **todos** os registros de frequências, matrículas e estudantes
+2. ✅ Preserva cursos e calendários (não são apagados)
+3. ➕ Cria novos estudantes e matrículas a partir do XLSX
+4. 📋 Gera relatório com erros de linha (se houver)
+
+**Importação de frequências:**
+
+1. 🔥 Apaga **todas** as frequências anteriores (substituição completa)
+2. 🔍 Para cada linha, tenta encontrar: **estudante** (por nome ou email) → **curso** (por nome) → **matrícula** (por código ou par estudante+curso)
+3. ❌ Se alguma referência não for encontrada → erro de linha (importação continua)
+4. ❌ Se a combinação matrícula+UC já existir → erro de duplicata (importação continua)
+5. ✅ Se todas as referências forem válidas → cria o registro de frequência
+6. 📋 Gera relatório com contagem de sucessos e erros
+
+---
+
+## 🐞 Troubleshooting — Erros Comuns da Importação
+
+### 📋 Erros de estrutura do XLSX (abortam a importação)
+
+| Erro                                                                        | Causa                                    | Solução                                                       |
+| :-------------------------------------------------------------------------- | :--------------------------------------- | :------------------------------------------------------------ |
+| `IMPORTACAO_ARQUIVO_INVALIDO` — "Nenhum arquivo foi enviado"                | Request sem o campo `file` no FormData   | Enviar o campo `file` com o `.xlsx`                           |
+| `IMPORTACAO_ARQUIVO_INVALIDO` — "Content-Type deve ser multipart/form-data" | Header `Content-Type` incorreto          | Usar `multipart/form-data` no upload                          |
+| `IMPORTACAO_ARQUIVO_INVALIDO` — "Apenas arquivos .xlsx são aceitos"         | Extensão diferente de `.xlsx`            | Salvar/exportar como `.xlsx`                                  |
+| `IMPORTACAO_ARQUIVO_INVALIDO` — "Planilha está vazia"                       | XLSX sem dados                           | Verificar se a planilha tem linhas                            |
+| `IMPORTACAO_COLUNAS_INVALIDAS` — Estrutura inválida                         | Cabeçalho com colunas faltando ou extras | Conferir se **todas as colunas obrigatórias** estão presentes |
+| `IMPORTACAO_ARQUIVO_MUITO_GRANDE` — Excede o tamanho máximo                 | Arquivo > 50MB (padrão)                  | Aumentar `MAX_FILE_SIZE_MB` no `.env` ou reduzir o arquivo    |
+| `IMPORTACAO_CONCORRENTE` — Já existe importação em andamento                | Duas requisições simultâneas             | Aguardar a importação atual terminar                          |
+| `IMPORTACAO_ARQUIVO_CORROMPIDO` — Erro ao ler/parsear                       | XLSX corrompido ou formato inválido      | Regenerar o arquivo no Excel/Google Sheets                    |
+
+### 📋 Erros de linha (não abortam — são registrados no relatório)
+
+#### Na importação de **matrículas**
+
+| Mensagem no relatório                          | Causa provável                      | Solução                                                 |
+| :--------------------------------------------- | :---------------------------------- | :------------------------------------------------------ |
+| "Nome do estudante é obrigatório"              | Célula `nome_estudante` vazia       | Preencher o nome do estudante                           |
+| "Email institucional inválido"                 | Email sem `@` ou vazio              | Corrigir o email na planilha                            |
+| "Matrícula (código) é obrigatório"             | Código de matrícula vazio           | Preencher `matricula`                                   |
+| "Data de ingresso inválida ou vazia"           | Data sem formato reconhecido        | Usar formato `YYYY-MM-DD` ou `DD/MM/YYYY`               |
+| "Período de entrada é obrigatório"             | `periodo_entrada` vazio             | Preencher (ex: `2026/1`)                                |
+| "Porcentagem de integralização inválida"       | Valor fora de 0-100 ou não numérico | Usar número entre 0 e 100 (aceita vírgula como decimal) |
+| "Período atual inválido"                       | Número < 1 ou não numérico          | Informar o período atual do estudante (≥ 1)             |
+| "Nome do curso ou matriz de vínculo inválidos" | Curso vazio ou matriz = 0           | Preencher `curso` e `matriz_de_vinculo`                 |
+
+#### Na importação de **frequências**
+
+| Mensagem no relatório                                      | Causa provável                    | Solução                                                         |
+| :--------------------------------------------------------- | :-------------------------------- | :-------------------------------------------------------------- |
+| "Unidade curricular é obrigatória"                         | Célula `unidade_curricular` vazia | Preencher a disciplina                                          |
+| "Professor é obrigatório"                                  | Célula `professor` vazia          | Preencher o nome do professor                                   |
+| "Faltas deve ser um número inteiro não negativo"           | Faltas negativas ou texto         | Usar número inteiro ≥ 0                                         |
+| "Aulas do período deve ser > 0"                            | Aulas = 0, vazio ou texto         | Preencher total de aulas do período                             |
+| "Percentual de faltas no período deve estar entre 0 e 100" | Valor < 0% ou > 100%              | Corrigir o percentual                                           |
+| "Percentual de faltas total deve estar entre 0 e 100"      | Valor < 0% ou > 100%              | Corrigir o percentual                                           |
+| "Email institucional inválido"                             | Email sem `@`                     | Corrigir o email                                                |
+| "Estudante não encontrado: \"NOME\""                       | Nome não existe no banco          | **Importar matrículas primeiro** ou usar nome exato do cadastro |
+| "Curso não encontrado: \"CURSO\""                          | Curso não existe no banco         | Verificar nome do curso (case-insensitive)                      |
+| "Matrícula não encontrada: \"CODIGO\""                     | Código de matrícula não existe    | Verificar se a matrícula foi importada antes                    |
+| "Frequência já cadastrada para matrícula + UC"             | Duplicata de mat+UC               | A linha será ignorada (importação continua)                     |
+
+### 💥 Erro de banco (raro)
+
+```
+bind message has N parameter formats but 0 parameters (08P01)
+```
+
+| Causa                                                            | Solução                                                                                                                             |
+| :--------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------- |
+| Muitos erros sendo inseridos de uma vez no `import_report_error` | Já corrigido — o sistema divide automaticamente em lotes de 50 registros. Se ocorrer novamente, reduzir o número de linhas do XLSX. |
+
+### 🧪 Como interpretar o relatório de importação
+
+Após a importação, o endpoint `GET /importacoes/matriculas` ou `GET /importacoes/frequencias` retorna:
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": "uuid-do-relatorio",
+      "filename": "matriculas.xlsx",
+      "status": "success",
+      "totalRows": 1000,
+      "processedRows": 1000,
+      "successRows": 950,
+      "failedRows": 50,
+      "durationMs": 12345
+    }
+  ]
+}
+```
+
+Para ver os erros:
+
+```
+GET /importacoes/matriculas/:id/errors
+GET /importacoes/frequencias/:id/errors
+```
+
+Retorna cada linha que falhou com o motivo:
+
+```json
+{
+  "data": [
+    {
+      "rowNumber": 15,
+      "studentName": "ANA CLARA SANTOS",
+      "error": "Email institucional inválido: \"email-sem-arroba\"",
+      "registration": "2026.1.0015"
+    }
+  ]
+}
+```
 
 ---
 
@@ -718,9 +963,15 @@ A API implementa rate limiting por IP, método HTTP e rota:
 | Método       | Rotas                | Limite    | Janela   |
 | :----------- | :------------------- | :-------- | :------- |
 | `GET`        | `/health`            | 200 req   | 1 minuto |
+| `GET`        | `/calendario*`       | 100 req   | 1 minuto |
+| `GET`        | `/curso*`            | 100 req   | 1 minuto |
+| `GET`        | `/estudante*`        | 100 req   | 1 minuto |
+| `GET`        | `/matricula*`        | 100 req   | 1 minuto |
 | `GET`        | Demais rotas         | 100 req   | 1 minuto |
 | `POST`       | Criação de registros | 20–30 req | 1 minuto |
+| `POST`       | `/importacoes/*`     | (default) | 1 minuto |
 | `PUT/DELETE` | Atualização/exclusão | 20 req    | 1 minuto |
+| `DELETE`     | `/manutencao*`       | 5 req     | 1 minuto |
 
 ---
 
@@ -732,6 +983,7 @@ O seed gera dados realistas brasileiros usando o locale `pt_BR` do Faker.js, inc
 - **Cursos:** 12 cursos variados (Computação, Direito, Medicina, Pedagogia, etc.)
 - **Estudantes:** Nomes brasileiros com curadoria manual + geração automática
 - **Matrículas em risco de jubilamento:** Cenários realistas de estudantes que ultrapassaram o prazo de integralização com menos de 50% de disciplinas concluídas
+- **Frequências:** Registros de faltas para uma amostra das matrículas, com múltiplas UCs por estudante
 - **Emails e telefones:** Formatação brasileira autêntica
 
 ```bash
@@ -759,13 +1011,15 @@ bun run coverage:lcov
 O projeto utiliza o **test runner nativo do Bun**, com testes organizados por módulo:
 
 ```plaintext
-src/modules/estudante/__tests__/
-├── service.test.ts      # Testes do serviço
+src/modules/{modulo}/__tests__/
+├── service.test.ts      # Testes do serviço (mock de repositório)
 ├── service-di.test.ts   # Testes de injeção de dependência
 ├── mappers.test.ts      # Testes de mapeamento
-├── errors.test.ts       # Testes de erros
-└── catch.test.ts        # Testes de exceções
+├── errors.test.ts       # Testes de classes de erro
+└── catch.test.ts        # Testes de exceções capturadas
 ```
+
+**Módulos com testes:** `calendario`, `curso`, `estudante`, `frequencia`, `importacao-frequencia`, `importacao-matricula`, `manutencao`, `matricula` + plugins e validação.
 
 ---
 
