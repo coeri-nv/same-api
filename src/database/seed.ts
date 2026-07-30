@@ -3,7 +3,7 @@ import { faker } from '@faker-js/faker/locale/pt_BR'
 import { env } from '@/env'
 
 import { closePool, db } from './client'
-import { calendario, curso, estudante, matricula } from './schema'
+import { calendario, curso, estudante, frequencia, matricula } from './schema'
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -285,6 +285,62 @@ const SITUACOES = [
   'Aluno especial',
   'Ouvinte',
 ] as const
+
+// ---------------------------------------------------------------------------
+// Unidades Curriculares (disciplinas)
+// ---------------------------------------------------------------------------
+
+const UNIDADES_CURRICULARES = [
+  'Cálculo I',
+  'Cálculo II',
+  'Álgebra Linear',
+  'Programação I',
+  'Programação II',
+  'Estruturas de Dados',
+  'Banco de Dados',
+  'Redes de Computadores',
+  'Sistemas Operacionais',
+  'Engenharia de Software',
+  'Inteligência Artificial',
+  'Compiladores',
+  'Direito Constitucional',
+  'Direito Civil',
+  'Direito Penal',
+  'Psicologia Geral',
+  'Psicologia Social',
+  'Resistência dos Materiais',
+  'Fundamentos de Enfermagem',
+  'Anatomia',
+  'Fisiologia',
+  'Teoria da Arquitetura',
+  'História da Arte',
+  'Administração Financeira',
+  'Marketing',
+  'Pedagogia Geral',
+  'Didática',
+  'Clínica Médica',
+  'Pediatria',
+  'Cirurgia Geral',
+] as const
+
+const SITUACOES_UC = ['Em curso', 'Aprovado por Nota'] as const
+
+const PROFESSORES = [
+  'Prof. Ricardo Mendes',
+  'Profª. Ana Beatriz Costa',
+  'Prof. Carlos Eduardo Oliveira',
+  'Profª. Juliana Fernandes',
+  'Prof. Marcelo Santos',
+  'Profª. Patrícia Lima',
+  'Prof. Fernando Almeida',
+  'Profª. Camila Rocha',
+  'Prof. Gustavo Barbosa',
+  'Profª. Renata Martins',
+  'Prof. Thiago Correia',
+  'Profª. Larissa Dias',
+]
+
+const CLASSES = ['A', 'B', 'C', 'D', 'E']
 
 // ---------------------------------------------------------------------------
 // Matriculas em risco de jubilamento
@@ -571,6 +627,44 @@ function gerarMatriculasEmRisco(
 
 const BATCH_SIZE = 50
 
+interface FrequenciaInsert {
+  aulasPeriodo: number
+  classe: null | string
+  cursoId: string
+  emailInstitucional: null | string
+  estudanteId: string
+  faltas: number
+  matriculaId: string
+  percentualFaltasNoPeriodo: null | number
+  percentualFaltasTotal: null | number
+  professor: string
+  quantidadeAulas: null | number
+  situacaoUC: string
+  unidadeCurricular: string
+}
+
+// ---------------------------------------------------------------------------
+// Frequencias
+// ---------------------------------------------------------------------------
+
+interface MatriculaSeedComId {
+  atividadeComplementar: boolean
+  codigoMatricula: string
+  cursoId: string
+  dataIngresso: string
+  dataProvavelConclusao: string
+  estagio: boolean
+  estudanteId: string
+  id: string
+  integralizacaoPorcentagemDisciplinas: number
+  periodoAtual: number
+  periodoEntrada: string
+  situacao: string
+  tcc: boolean
+  ultimaModificacaoStatus: Date | null
+  updatedAt: Date
+}
+
 /**
  * Insere dados em lotes para evitar estourar o limite de parâmetros do PostgreSQL.
  *
@@ -608,6 +702,75 @@ async function batchInsert(
 
   process.stdout.write('\n')
   return allResults
+}
+
+/**
+ * Gera registros de frequência para uma amostra das matrículas.
+ * Para cada matrícula selecionada, gera de 1 a 3 unidades curriculares
+ * com dados realistas de faltas, aulas e percentuais.
+ */
+function generateFrequencias(matriculas: MatriculaSeedComId[]): FrequenciaInsert[] {
+  const usedCombinations = new Set<string>()
+  const records: FrequenciaInsert[] = []
+
+  // Seleciona uma amostra representativa das matrículas
+  const sampleSize = Math.min(Math.floor(matriculas.length * 0.15), 60)
+  const step = Math.max(1, Math.floor(matriculas.length / sampleSize))
+  const sampledMatriculas: MatriculaSeedComId[] = []
+
+  for (let i = 0; i < matriculas.length && sampledMatriculas.length < sampleSize; i += step) {
+    sampledMatriculas.push(matriculas[i])
+  }
+
+  for (const mat of sampledMatriculas) {
+    // Cada matrícula tem de 1 a 3 UCs
+    const ucCount = randomInt(1, 3)
+    const shuffledUCs = faker.helpers.shuffle([...UNIDADES_CURRICULARES]).slice(0, ucCount)
+
+    for (const uc of shuffledUCs) {
+      const key = `${mat.id}:${uc}`
+      if (usedCombinations.has(key)) continue
+      usedCombinations.add(key)
+
+      const aulasPeriodo = faker.helpers.arrayElement([36, 54, 60, 72, 80, 90])
+      const faltas = randomInt(0, Math.min(aulasPeriodo, 25))
+      const quantidadeAulas = aulasPeriodo + randomInt(0, 10)
+
+      const percentualPeriodo = Number.parseFloat(((faltas / aulasPeriodo) * 100).toFixed(2))
+      const percentualTotal = Number.parseFloat(
+        ((faltas / Math.max(quantidadeAulas, 1)) * 100).toFixed(2),
+      )
+
+      const situacaoUC =
+        faltas / aulasPeriodo > 0.25 ? 'Em curso' : faker.helpers.arrayElement([...SITUACOES_UC])
+
+      const hasEmail = faker.datatype.boolean({ probability: 0.7 })
+
+      records.push({
+        aulasPeriodo,
+        classe: faker.helpers.arrayElement(CLASSES),
+        cursoId: mat.cursoId,
+        emailInstitucional: hasEmail
+          ? faker.internet.email({
+              firstName: faker.person.firstName(),
+              lastName: faker.person.lastName(),
+              provider: 'instituicao.edu',
+            })
+          : null,
+        estudanteId: mat.estudanteId,
+        faltas,
+        matriculaId: mat.id,
+        percentualFaltasNoPeriodo: percentualPeriodo,
+        percentualFaltasTotal: percentualTotal,
+        professor: faker.helpers.arrayElement(PROFESSORES),
+        quantidadeAulas,
+        situacaoUC,
+        unidadeCurricular: uc,
+      })
+    }
+  }
+
+  return records
 }
 
 // ---------------------------------------------------------------------------
@@ -658,6 +821,7 @@ async function seed() {
     console.log('🌱 Iniciando seed do banco...\n')
 
     // Clean all tables (order matters due to FK constraints)
+    await db.delete(frequencia)
     await db.delete(matricula)
     await db.delete(estudante)
     await db.delete(curso)
@@ -706,14 +870,20 @@ async function seed() {
     console.log('📝 Inserindo matrículas...')
     const insertedMatriculas = await batchInsert(matricula, matriculasData)
 
+    // Seed Frequencias
+    const frequenciasData = generateFrequencias(insertedMatriculas)
+    console.log('📊 Inserindo frequências...')
+    const insertedFrequencias = await batchInsert(frequencia, frequenciasData)
+
     // Resumo
     console.log('\n📊 Resumo:')
     console.log(`   Calendários: ${insertedCalendarios.length}/${calendariosData.length}`)
     console.log(`   Cursos:      ${insertedCursos.length}/${cursosData.length}`)
     console.log(`   Estudantes:  ${insertedEstudantes.length}/${TOTAL_ESTUDANTES}`)
     console.log(`   Matrículas:  ${insertedMatriculas.length}/${TOTAL_MATRICULAS}`)
+    console.log(`   Frequências: ${insertedFrequencias.length}/${frequenciasData.length}`)
     console.log(
-      `   Total de registros: ${insertedCalendarios.length + insertedCursos.length + insertedEstudantes.length + insertedMatriculas.length}`,
+      `   Total de registros: ${insertedCalendarios.length + insertedCursos.length + insertedEstudantes.length + insertedMatriculas.length + insertedFrequencias.length}`,
     )
     console.log('')
     console.log('✅ Seed concluído com sucesso!')

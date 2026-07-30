@@ -7,6 +7,7 @@ import { env } from '@/env'
 import { calendarioRoutes } from '@/modules/calendario'
 import { cursoRoutes } from '@/modules/curso'
 import { estudanteRoutes } from '@/modules/estudante'
+import { frequenciaRoutes } from '@/modules/frequencia'
 import { healthRoutes } from '@/modules/health'
 import { importacaoMatriculaRoutes } from '@/modules/importacao-matricula'
 import { manutencaoRoutes } from '@/modules/manutencao'
@@ -83,6 +84,7 @@ const app = new Elysia({
   .use(createDbGuard())
   .use(healthRoutes)
   .use(estudanteRoutes)
+  .use(frequenciaRoutes)
   .use(cursoRoutes)
   .use(matriculaRoutes)
   .use(calendarioRoutes)

@@ -3,6 +3,7 @@ export const ROUTES = {
   curso: '/cursos',
   docs: '/docs',
   estudante: '/estudantes',
+  frequencia: '/frequencias',
   health: '/health',
   importacaoFrequencia: '/importacoes/frequencias',
   importacaoMatricula: '/importacoes/matriculas',

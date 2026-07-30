@@ -5,6 +5,7 @@ import {
   calendario as calendarioTable,
   curso as cursoTable,
   estudante as estudanteTable,
+  frequencia as frequenciaTable,
   matricula as matriculaTable,
 } from '@/database/schema'
 
@@ -490,3 +491,284 @@ export const matriculaUpdateSchema = T.Omit(_matriculaUpdate, [
   'updatedAt',
   'ultimaModificacaoStatus',
 ])
+
+// ---------------------------------------------------------------------------
+// Frequência
+// ---------------------------------------------------------------------------
+
+export const frequenciaSelectSchema = createSelectSchema(frequenciaTable, {
+  ...ID,
+  aulasPeriodo: T.Integer({
+    description: 'Quantidade de aulas do período',
+    examples: [60],
+  }),
+  classe: T.Union([
+    T.String({ description: 'Classe/turma do estudante', examples: ['A'] }),
+    T.Null(),
+  ]),
+  cursoId: T.String({
+    description: 'ID do curso',
+    examples: ['019d8373-96d0-7482-9838-a51b00466400'],
+    format: 'uuid',
+  }),
+  emailInstitucional: T.Union([
+    T.String({
+      description: 'Email institucional do estudante',
+      examples: ['joao@instituicao.edu'],
+    }),
+    T.Null(),
+  ]),
+  estudanteId: T.String({
+    description: 'ID do estudante',
+    examples: ['019d8373-96d0-7482-9838-a51b00466400'],
+    format: 'uuid',
+  }),
+  faltas: T.Integer({
+    description: 'Quantidade de faltas',
+    examples: [5],
+  }),
+  matriculaId: T.String({
+    description: 'ID da matrícula',
+    examples: ['019d8373-96d0-7482-9838-a51b00466400'],
+    format: 'uuid',
+  }),
+  percentualFaltasNoPeriodo: T.Union([
+    T.Number({
+      description: 'Percentual de faltas no período',
+      examples: [8.33],
+    }),
+    T.Null(),
+  ]),
+  percentualFaltasTotal: T.Union([
+    T.Number({
+      description: 'Percentual de faltas total',
+      examples: [10.5],
+    }),
+    T.Null(),
+  ]),
+  professor: T.String({
+    description: 'Nome do professor',
+    examples: ['Prof. Carlos'],
+  }),
+  quantidadeAulas: T.Union([
+    T.Integer({
+      description: 'Quantidade total de aulas',
+      examples: [72],
+    }),
+    T.Null(),
+  ]),
+  situacaoUC: T.String({
+    description: 'Situação da unidade curricular',
+    examples: ['Em curso'],
+  }),
+  unidadeCurricular: T.String({
+    description: 'Nome da unidade curricular',
+    examples: ['Cálculo I'],
+  }),
+  ...TIMESTAMPS_SELECT,
+})
+
+const _frequenciaInsert = createInsertSchema(frequenciaTable, {
+  aulasPeriodo: T.Integer({
+    description: 'Quantidade de aulas do período',
+    examples: [60],
+    minimum: 1,
+  }),
+  classe: T.Optional(
+    T.Union([T.String({ description: 'Classe/turma', examples: ['A'], maxLength: 50 }), T.Null()]),
+  ),
+  cursoId: T.String({
+    description: 'ID do curso (UUID)',
+    examples: ['019d8373-96d0-7482-9838-a51b00466400'],
+    format: 'uuid',
+  }),
+  emailInstitucional: T.Optional(
+    T.Union([
+      T.String({
+        description: 'Email institucional',
+        examples: ['joao@instituicao.edu'],
+        maxLength: 150,
+      }),
+      T.Null(),
+    ]),
+  ),
+  estudanteId: T.String({
+    description: 'ID do estudante (UUID)',
+    examples: ['019d8373-96d0-7482-9838-a51b00466400'],
+    format: 'uuid',
+  }),
+  faltas: T.Optional(
+    T.Integer({
+      description: 'Quantidade de faltas',
+      examples: [5],
+      minimum: 0,
+    }),
+  ),
+  matriculaId: T.String({
+    description: 'ID da matrícula (UUID)',
+    examples: ['019d8373-96d0-7482-9838-a51b00466400'],
+    format: 'uuid',
+  }),
+  percentualFaltasNoPeriodo: T.Optional(
+    T.Union([
+      T.Number({
+        description: 'Percentual de faltas no período (0 a 100)',
+        examples: [8.33],
+        maximum: 100,
+        minimum: 0,
+      }),
+      T.Null(),
+    ]),
+  ),
+  percentualFaltasTotal: T.Optional(
+    T.Union([
+      T.Number({
+        description: 'Percentual de faltas total (0 a 100)',
+        examples: [10.5],
+        maximum: 100,
+        minimum: 0,
+      }),
+      T.Null(),
+    ]),
+  ),
+  professor: T.String({
+    description: 'Nome do professor',
+    examples: ['Prof. Carlos'],
+    maxLength: 150,
+    minLength: 1,
+  }),
+  quantidadeAulas: T.Optional(
+    T.Union([
+      T.Integer({
+        description: 'Quantidade total de aulas',
+        examples: [72],
+      }),
+      T.Null(),
+    ]),
+  ),
+  situacaoUC: T.Optional(
+    T.String({
+      description: 'Situação da unidade curricular',
+      examples: ['Em curso'],
+      maxLength: 50,
+    }),
+  ),
+  unidadeCurricular: T.String({
+    description: 'Nome da unidade curricular',
+    examples: ['Cálculo I'],
+    maxLength: 150,
+    minLength: 1,
+  }),
+})
+
+export const frequenciaInsertSchema = T.Omit(_frequenciaInsert, ['id', 'createdAt', 'updatedAt'])
+
+const _frequenciaUpdate = createUpdateSchema(frequenciaTable, {
+  aulasPeriodo: T.Optional(
+    T.Integer({
+      description: 'Nova quantidade de aulas do período',
+      examples: [80],
+      minimum: 1,
+    }),
+  ),
+  classe: T.Optional(
+    T.Union([
+      T.String({ description: 'Nova classe/turma', examples: ['B'], maxLength: 50 }),
+      T.Null(),
+    ]),
+  ),
+  cursoId: T.Optional(
+    T.String({
+      description: 'Novo ID do curso',
+      examples: ['019d8373-96d0-7482-9838-a51b00466400'],
+      format: 'uuid',
+    }),
+  ),
+  emailInstitucional: T.Optional(
+    T.Union([
+      T.String({
+        description: 'Novo email institucional',
+        examples: ['maria@instituicao.edu'],
+        maxLength: 150,
+      }),
+      T.Null(),
+    ]),
+  ),
+  estudanteId: T.Optional(
+    T.String({
+      description: 'Novo ID do estudante',
+      examples: ['019d8373-96d0-7482-9838-a51b00466400'],
+      format: 'uuid',
+    }),
+  ),
+  faltas: T.Optional(
+    T.Integer({
+      description: 'Nova quantidade de faltas',
+      examples: [8],
+      minimum: 0,
+    }),
+  ),
+  matriculaId: T.Optional(
+    T.String({
+      description: 'Novo ID da matrícula',
+      examples: ['019d8373-96d0-7482-9838-a51b00466400'],
+      format: 'uuid',
+    }),
+  ),
+  percentualFaltasNoPeriodo: T.Optional(
+    T.Union([
+      T.Number({
+        description: 'Novo percentual de faltas no período (0 a 100)',
+        examples: [12.5],
+        maximum: 100,
+        minimum: 0,
+      }),
+      T.Null(),
+    ]),
+  ),
+  percentualFaltasTotal: T.Optional(
+    T.Union([
+      T.Number({
+        description: 'Novo percentual de faltas total (0 a 100)',
+        examples: [15.0],
+        maximum: 100,
+        minimum: 0,
+      }),
+      T.Null(),
+    ]),
+  ),
+  professor: T.Optional(
+    T.String({
+      description: 'Novo nome do professor',
+      examples: ['Prof. Ana'],
+      maxLength: 150,
+      minLength: 1,
+    }),
+  ),
+  quantidadeAulas: T.Optional(
+    T.Union([
+      T.Integer({
+        description: 'Nova quantidade total de aulas',
+        examples: [90],
+      }),
+      T.Null(),
+    ]),
+  ),
+  situacaoUC: T.Optional(
+    T.String({
+      description: 'Nova situação da unidade curricular',
+      examples: ['Aprovado por Nota'],
+      maxLength: 50,
+    }),
+  ),
+  unidadeCurricular: T.Optional(
+    T.String({
+      description: 'Novo nome da unidade curricular',
+      examples: ['Cálculo II'],
+      maxLength: 150,
+      minLength: 1,
+    }),
+  ),
+})
+
+export const frequenciaUpdateSchema = T.Omit(_frequenciaUpdate, ['id', 'createdAt', 'updatedAt'])

@@ -278,6 +278,93 @@ export const matriculaRelations = relations(matricula, ({ one }) => ({
   }),
 }))
 
+export const frequencia = pgTable(
+  'frequencia',
+  {
+    aulasPeriodo: integer('aulas_periodo').notNull(),
+
+    classe: varchar('classe', { length: 50 }),
+
+    createdAt: timestamp('created_at', {
+      mode: 'date',
+      withTimezone: true,
+    })
+      .defaultNow()
+      .notNull(),
+
+    cursoId: uuid('curso_id')
+      .notNull()
+      .references(() => curso.id),
+
+    emailInstitucional: varchar('email_institucional', { length: 150 }),
+
+    estudanteId: uuid('estudante_id')
+      .notNull()
+      .references(() => estudante.id, {
+        onDelete: 'cascade',
+      }),
+
+    faltas: integer('faltas').notNull().default(0),
+
+    id: uuid('id')
+      .$defaultFn(() => uuidv7())
+      .primaryKey(),
+
+    matriculaId: uuid('matricula_id')
+      .notNull()
+      .references(() => matricula.id, {
+        onDelete: 'cascade',
+      }),
+
+    percentualFaltasNoPeriodo: decimal('percentual_faltas_no_periodo', {
+      mode: 'number',
+      precision: 5,
+      scale: 2,
+    }),
+
+    percentualFaltasTotal: decimal('percentual_faltas_total', {
+      mode: 'number',
+      precision: 5,
+      scale: 2,
+    }),
+
+    professor: varchar('professor', { length: 150 }).notNull(),
+
+    quantidadeAulas: integer('quantidade_aulas'),
+
+    situacaoUC: varchar('situacao_uc', { length: 50 }).notNull().default('Em curso'),
+
+    unidadeCurricular: varchar('unidade_curricular', { length: 150 }).notNull(),
+
+    updatedAt: timestamp('updated_at', {
+      mode: 'date',
+      withTimezone: true,
+    })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex('frequencia_matricula_uc_idx').on(table.matriculaId, table.unidadeCurricular),
+  ],
+)
+
+export const frequenciaRelations = relations(frequencia, ({ one }) => ({
+  curso: one(curso, {
+    fields: [frequencia.cursoId],
+    references: [curso.id],
+  }),
+
+  estudante: one(estudante, {
+    fields: [frequencia.estudanteId],
+    references: [estudante.id],
+  }),
+
+  matricula: one(matricula, {
+    fields: [frequencia.matriculaId],
+    references: [matricula.id],
+  }),
+}))
+
 export const importReportRelations = relations(importReport, ({ many }) => ({
   errors: many(importReportError),
 }))
@@ -295,6 +382,8 @@ export const table = {
   cursoRelations,
   estudante,
   estudanteRelations,
+  frequencia,
+  frequenciaRelations,
   importReport,
   importReportError,
   importReportErrorRelations,
