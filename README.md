@@ -8,7 +8,7 @@
 [![Elysia](https://img.shields.io/badge/Elysia-1.4-%23DF6B3D?style=for-the-badge)](https://elysiajs.com)
 [![TypeScript](https://img.shields.io/badge/TypeScript-Strict-%233178C6?logo=typescript&style=for-the-badge)](https://www.typescriptlang.org)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Drizzle-%234169E1?logo=postgresql&style=for-the-badge)](https://orm.drizzle.team)
-[![OpenAPI](https://img.shields.io/badge/OpenAPI-3.1-%236BA539?logo=openapi&style=for-the-badge)](https://swagger.io)
+[![OpenAPI](https://img.shields.io/badge/OpenAPI-3.1-%236BA539?logo=openapi&style=for-the-badge)](https://www.openapis.org)
 
 <hr />
 
@@ -35,7 +35,7 @@
 | **📥 Importação Frequências** | Importação em lote de frequências via arquivo `.xlsx`                  | `POST /importacoes/frequencias` `GET /importacoes/frequencias/:id` `GET .../errors`          |
 | **🔧 Manutenção**             | Utilitários de limpeza: deletar cursos/calendários/estudantes em massa | `DELETE /manutencao/cursos` `DELETE /manutencao/calendarios` `DELETE /manutencao/estudantes` |
 | **🏥 Health Check**           | Monitoramento de saúde da API, banco e processamento                   | `GET /health`                                                                                |
-| **📖 Documentação**           | Swagger UI interativa gerada automaticamente                           | `GET /docs`                                                                                  |
+| **📖 Documentação**           | Scalar UI interativa gerada automaticamente                            | `GET /docs`                                                                                  |
 
 </details>
 
@@ -52,7 +52,7 @@
 | 📘 **Linguagem**           | [TypeScript](https://www.typescriptlang.org) — Strict mode                                                        | Tipagem estática rigorosa com `verbatimModuleSyntax`                    |
 | 🗄️ **Banco**               | [PostgreSQL](https://www.postgresql.org) + [Drizzle ORM](https://orm.drizzle.team)                                | ORM type-safe com esquemas gerados do banco                             |
 | 📐 **Schemas**             | [TypeBox](https://github.com/sinclairzx81/typebox) + [Drizzle-TypeBox](https://github.com/neimad/drizzle-typebox) | Schemas de validação e documentação em um único lugar                   |
-| 📊 **Docs**                | [@elysiajs/openapi](https://github.com/elysiajs/elysia-openapi)                                                   | Documentação OpenAPI 3.1 automática com Swagger UI                      |
+| 📊 **Docs**                | [@elysiajs/openapi](https://github.com/elysiajs/elysia-openapi)                                                   | Documentação OpenAPI 3.1 automática com Scalar UI                       |
 | 📋 **Planilhas**           | [xlsx](https://github.com/SheetJS/sheetjs)                                                                        | Leitura e processamento de arquivos `.xlsx`                             |
 | 🧪 **Seed**                | [@faker-js/faker](https://fakerjs.dev) (pt_BR)                                                                    | Geração de dados realistas brasileiros                                  |
 | ✅ **Qualidade**           | [ESLint](https://eslint.org) + [Prettier](https://prettier.io)                                                    | Código consistente e sem erros                                          |
@@ -203,9 +203,9 @@ modules/estudante/
 
 ### 📖 Documentação
 
-| Método | Rota    | Descrição             |
-| :----- | :------ | :-------------------- |
-| `GET`  | `/docs` | Swagger UI interativa |
+| Método | Rota    | Descrição            |
+| :----- | :------ | :------------------- |
+| `GET`  | `/docs` | Scalar UI interativa |
 
 ---
 
@@ -227,18 +227,16 @@ A API retorna respostas padronizadas para todos os erros:
 
 **Códigos de erro disponíveis:**
 
-| Categoria           | Códigos                                                                                                                                                                                                                                                          | Status HTTP |
-| :------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------- |
-| Categoria           | Códigos                                                                                                                                                                                                                                                          | Status HTTP |
-| :------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------- |
-| ✅ Validação        | `VALIDATION_ERROR`, `IMPORTACAO_ARQUIVO_INVALIDO`, `IMPORTACAO_COLUNAS_INVALIDAS`                                                                                                                                                                                | `400`       |
-| 🔍 Não encontrado   | `*_NOT_FOUND`, `NOT_FOUND`, `IMPORTACAO_REPORT_NOT_FOUND`                                                                                                                                                                                                        | `404`       |
-| ⚔️ Conflito         | `EMAIL_ALREADY_EXISTS`, `SEMESTRE_ALREADY_EXISTS`, `MATRICULA_CODIGO_CONFLICT`, `CURSO_NOME_MATRIZ_CONFLICT`, `CURSO_HAS_MATRICULAS`, `FREQUENCIA_MATRICULA_UC_CONFLICT`                                                                                         | `409`       |
-| 📦 Arquivo grande   | `IMPORTACAO_ARQUIVO_MUITO_GRANDE`                                                                                                                                                                                                                                | `413`       |
-| 🚦 Limite           | `RATE_LIMIT_EXCEEDED`                                                                                                                                                                                                                                            | `429`       |
-| 🔒 Indisponível     | `DATABASE_UNAVAILABLE`, `IMPORTACAO_CONCORRENTE`                                                                                                                                                                                                                 | `503`       |
-| 🔧 Manutenção       | `MANUTENCAO_CURSOS_FAILED`, `MANUTENCAO_CALENDARIOS_FAILED`, `MANUTENCAO_ESTUDANTES_FAILED`                                                                                                                                                                      | `500`       |
-| 💥 Genérico         | `INTERNAL_ERROR`, `*_NOT_CREATED`, `*_NOT_UPDATED`, `*_NOT_DELETED`, `IMPORTACAO_ARQUIVO_CORROMPIDO`                                                                                                                                                             | `422`/`500` |
+| Categoria         | Códigos                                                                                                                                                                  | Status HTTP |
+| :---------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------- |
+| ✅ Validação      | `VALIDATION_ERROR`, `IMPORTACAO_ARQUIVO_INVALIDO`, `IMPORTACAO_COLUNAS_INVALIDAS`                                                                                        | `400`       |
+| 🔍 Não encontrado | `*_NOT_FOUND`, `NOT_FOUND`, `IMPORTACAO_REPORT_NOT_FOUND`                                                                                                                | `404`       |
+| ⚔️ Conflito       | `EMAIL_ALREADY_EXISTS`, `SEMESTRE_ALREADY_EXISTS`, `MATRICULA_CODIGO_CONFLICT`, `CURSO_NOME_MATRIZ_CONFLICT`, `CURSO_HAS_MATRICULAS`, `FREQUENCIA_MATRICULA_UC_CONFLICT` | `409`       |
+| 📦 Arquivo grande | `IMPORTACAO_ARQUIVO_MUITO_GRANDE`                                                                                                                                        | `413`       |
+| 🚦 Limite         | `RATE_LIMIT_EXCEEDED`                                                                                                                                                    | `429`       |
+| 🔒 Indisponível   | `DATABASE_UNAVAILABLE`, `IMPORTACAO_CONCORRENTE`                                                                                                                         | `503`       |
+| 🔧 Manutenção     | `MANUTENCAO_CURSOS_FAILED`, `MANUTENCAO_CALENDARIOS_FAILED`, `MANUTENCAO_ESTUDANTES_FAILED`                                                                              | `500`       |
+| 💥 Genérico       | `INTERNAL_ERROR`, `*_NOT_CREATED`, `*_NOT_UPDATED`, `*_NOT_DELETED`, `IMPORTACAO_ARQUIVO_CORROMPIDO`                                                                     | `422`/`500` |
 
 > 💡 Mensagens de erro de validação são **traduzidas automaticamente para português** com descrições amigáveis sobre qual campo está incorreto e por quê.
 
@@ -614,7 +612,7 @@ bun run pm2:restart
 
 Com o servidor rodando, acesse:
 
-- **Swagger UI:** [`http://localhost:3001/docs`](http://localhost:3001/docs)
+- **Scalar UI:** [`http://localhost:3001/docs`](http://localhost:3001/docs)
 - **Health Check:** [`http://localhost:3001/health`](http://localhost:3001/health)
 
 ---

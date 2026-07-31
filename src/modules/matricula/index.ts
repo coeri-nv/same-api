@@ -53,7 +53,7 @@ export const matriculaRoutes = new Elysia({
       },
       response: {
         201: 'successMatriculaCreated',
-        400: 'validationError',
+        400: 'validationErrorMatricula',
         409: 'codigoConflictError',
       },
     },
@@ -83,8 +83,8 @@ export const matriculaRoutes = new Elysia({
       }),
       response: {
         200: 'successMatricula',
-        400: 'validationError',
-        404: 'notFound',
+        400: 'validationErrorMatricula',
+        404: 'notFoundMatricula',
       },
     },
   )
@@ -115,8 +115,8 @@ export const matriculaRoutes = new Elysia({
       }),
       response: {
         200: 'successMatricula',
-        400: 'validationError',
-        404: 'notFound',
+        400: 'validationErrorMatricula',
+        404: 'notFoundMatricula',
         409: 'codigoConflictError',
       },
     },
@@ -143,7 +143,7 @@ export const matriculaRoutes = new Elysia({
       }),
       response: {
         204: t.Null(),
-        404: 'notFound',
+        404: 'notFoundMatricula',
       },
     },
   )

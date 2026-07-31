@@ -252,14 +252,20 @@ const successMatriculas = t.Object(
   },
 )
 
-/** Model Injection Pattern */
+/**
+ * Model Injection Pattern
+ *
+ * ⚠️ Chaves de modelos são registradas em escopo GLOBAL no Elysia.
+ * Use sufixos por módulo (ex.: notFoundMatricula) para evitar colisões
+ * e sobrescrita de schemas entre módulos.
+ */
 export const MatriculaModel = new Elysia({ name: 'MatriculaModel' }).model({
   codigoConflictError,
   createMatricula,
-  notFound,
+  notFoundMatricula: notFound,
   successMatricula,
   successMatriculaCreated,
   successMatriculas,
   updateMatricula,
-  validationError,
+  validationErrorMatricula: validationError,
 })

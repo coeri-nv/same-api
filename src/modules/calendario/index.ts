@@ -53,7 +53,7 @@ export const calendarioRoutes = new Elysia({
       },
       response: {
         201: 'successCalendarioCreated',
-        400: 'validationError',
+        400: 'validationErrorCalendario',
         409: 'semestreConflictError',
       },
     },
@@ -83,8 +83,8 @@ export const calendarioRoutes = new Elysia({
       }),
       response: {
         200: 'successCalendario',
-        400: 'validationError',
-        404: 'notFound',
+        400: 'validationErrorCalendario',
+        404: 'notFoundCalendario',
       },
     },
   )
@@ -115,8 +115,8 @@ export const calendarioRoutes = new Elysia({
       }),
       response: {
         200: 'successCalendario',
-        400: 'validationError',
-        404: 'notFound',
+        400: 'validationErrorCalendario',
+        404: 'notFoundCalendario',
         409: 'semestreConflictError',
       },
     },
@@ -143,7 +143,7 @@ export const calendarioRoutes = new Elysia({
       }),
       response: {
         204: t.Null(),
-        404: 'notFound',
+        404: 'notFoundCalendario',
       },
     },
   )

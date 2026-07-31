@@ -230,14 +230,20 @@ const successCalendarios = t.Object(
   },
 )
 
-/** Model Injection Pattern */
+/**
+ * Model Injection Pattern
+ *
+ * ⚠️ Chaves de modelos são registradas em escopo GLOBAL no Elysia.
+ * Use sufixos por módulo (ex.: notFoundCalendario) para evitar colisões
+ * e sobrescrita de schemas entre módulos.
+ */
 export const CalendarioModel = new Elysia({ name: 'CalendarioModel' }).model({
   createCalendario,
-  notFound,
+  notFoundCalendario: notFound,
   semestreConflictError,
   successCalendario,
   successCalendarioCreated,
   successCalendarios,
   updateCalendario,
-  validationError,
+  validationErrorCalendario: validationError,
 })

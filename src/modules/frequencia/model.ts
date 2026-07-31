@@ -314,15 +314,21 @@ const successFrequencias = t.Object(
   },
 )
 
-/** Model Injection Pattern */
+/**
+ * Model Injection Pattern
+ *
+ * ⚠️ Chaves de modelos são registradas em escopo GLOBAL no Elysia.
+ * Use sufixos por módulo (ex.: notFoundFrequencia) para evitar colisões
+ * e sobrescrita de schemas entre módulos.
+ */
 export const FrequenciaModel = new Elysia({ name: 'FrequenciaModel' }).model({
   createFrequencia,
-  notFound,
+  notFoundFrequencia: notFound,
   successFrequencia,
   successFrequenciaComEstudante,
   successFrequenciaCreated,
   successFrequencias,
   ucConflictError,
   updateFrequencia,
-  validationError,
+  validationErrorFrequencia: validationError,
 })

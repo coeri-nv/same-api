@@ -106,7 +106,7 @@ export const importacaoFrequenciaRoutes = new Elysia({
         summary: 'Listar relatórios de importação',
       },
       response: {
-        200: 'successReportsList',
+        200: 'successReportsListFrequencia',
       },
     },
   )
@@ -140,9 +140,9 @@ export const importacaoFrequenciaRoutes = new Elysia({
         }),
       }),
       response: {
-        200: 'successReportDetail',
-        400: 'validationError',
-        404: 'reportNotFoundError',
+        200: 'successReportDetailFrequencia',
+        400: 'validationErrorImportacaoFrequencia',
+        404: 'reportNotFoundErrorFrequencia',
       },
     },
   )
@@ -177,9 +177,9 @@ export const importacaoFrequenciaRoutes = new Elysia({
         }),
       }),
       response: {
-        200: 'successReportErrors',
-        400: 'validationError',
-        404: 'reportNotFoundError',
+        200: 'successReportErrorsFrequencia',
+        400: 'validationErrorImportacaoFrequencia',
+        404: 'reportNotFoundErrorFrequencia',
       },
     },
   )
@@ -236,10 +236,10 @@ export const importacaoFrequenciaRoutes = new Elysia({
         summary: 'Importar frequências via XLSX',
       },
       response: {
-        201: 'successImport',
-        400: 'validationError',
-        413: 'fileTooLargeError',
-        503: 'concurrentError',
+        201: 'successImportFrequencia',
+        400: 'validationErrorImportacaoFrequencia',
+        413: 'fileTooLargeErrorFrequencia',
+        503: 'concurrentErrorFrequencia',
       },
     },
   )

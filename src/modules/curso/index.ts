@@ -53,7 +53,7 @@ export const cursoRoutes = new Elysia({
       },
       response: {
         201: 'successCursoCreated',
-        400: 'validationError',
+        400: 'validationErrorCurso',
         409: 'nomeMatrizConflictError',
       },
     },
@@ -83,8 +83,8 @@ export const cursoRoutes = new Elysia({
       }),
       response: {
         200: 'successCurso',
-        400: 'validationError',
-        404: 'notFound',
+        400: 'validationErrorCurso',
+        404: 'notFoundCurso',
       },
     },
   )
@@ -114,8 +114,8 @@ export const cursoRoutes = new Elysia({
       }),
       response: {
         200: 'successCurso',
-        400: 'validationError',
-        404: 'notFound',
+        400: 'validationErrorCurso',
+        404: 'notFoundCurso',
         409: 'nomeMatrizConflictError',
       },
     },
@@ -142,7 +142,7 @@ export const cursoRoutes = new Elysia({
       }),
       response: {
         204: t.Null(),
-        404: 'notFound',
+        404: 'notFoundCurso',
         409: 'cursoHasMatriculas',
       },
     },

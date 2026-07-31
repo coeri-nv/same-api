@@ -528,16 +528,23 @@ const successImport = t.Object(
 // Model
 // ---------------------------------------------------------------------------
 
-/** Model Injection Pattern */
+/**
+ * Model Injection Pattern
+ *
+ * ⚠️ As chaves dos modelos são registradas em um escopo GLOBAL do Elysia.
+ * Por isso cada módulo precisa usar nomes ÚNICOS (sufixo Matricula/Frequencia),
+ * caso contrário um módulo pode sobrescrever o schema de outro e campos
+ * retornados (ex.: coursesCreated) são removidos durante a validação da resposta.
+ */
 export const ImportacaoFrequenciaModel = new Elysia({
   name: 'ImportacaoFrequenciaModel',
 }).model({
-  concurrentError,
-  fileTooLargeError,
-  reportNotFoundError,
-  successImport,
-  successReportDetail,
-  successReportErrors,
-  successReportsList,
-  validationError,
+  concurrentErrorFrequencia: concurrentError,
+  fileTooLargeErrorFrequencia: fileTooLargeError,
+  reportNotFoundErrorFrequencia: reportNotFoundError,
+  successImportFrequencia: successImport,
+  successReportDetailFrequencia: successReportDetail,
+  successReportErrorsFrequencia: successReportErrors,
+  successReportsListFrequencia: successReportsList,
+  validationErrorImportacaoFrequencia: validationError,
 })

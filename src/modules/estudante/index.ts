@@ -53,7 +53,7 @@ export const estudanteRoutes = new Elysia({
       },
       response: {
         201: 'successEstudanteCreated',
-        400: 'validationError',
+        400: 'validationErrorEstudante',
         409: 'emailConflictError',
       },
     },
@@ -83,8 +83,8 @@ export const estudanteRoutes = new Elysia({
       }),
       response: {
         200: 'successEstudante',
-        400: 'validationError',
-        404: 'notFound',
+        400: 'validationErrorEstudante',
+        404: 'notFoundEstudante',
       },
     },
   )
@@ -114,8 +114,8 @@ export const estudanteRoutes = new Elysia({
       }),
       response: {
         200: 'successEstudanteUpdated',
-        400: 'validationError',
-        404: 'notFound',
+        400: 'validationErrorEstudante',
+        404: 'notFoundEstudante',
         409: 'emailConflictError',
       },
     },
@@ -142,7 +142,7 @@ export const estudanteRoutes = new Elysia({
       }),
       response: {
         204: t.Null(),
-        404: 'notFound',
+        404: 'notFoundEstudante',
       },
     },
   )

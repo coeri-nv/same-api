@@ -53,7 +53,7 @@ export const frequenciaRoutes = new Elysia({
       },
       response: {
         201: 'successFrequenciaCreated',
-        400: 'validationError',
+        400: 'validationErrorFrequencia',
         409: 'ucConflictError',
       },
     },
@@ -83,8 +83,8 @@ export const frequenciaRoutes = new Elysia({
       }),
       response: {
         200: 'successFrequenciaComEstudante',
-        400: 'validationError',
-        404: 'notFound',
+        400: 'validationErrorFrequencia',
+        404: 'notFoundFrequencia',
       },
     },
   )
@@ -115,8 +115,8 @@ export const frequenciaRoutes = new Elysia({
       }),
       response: {
         200: 'successFrequencia',
-        400: 'validationError',
-        404: 'notFound',
+        400: 'validationErrorFrequencia',
+        404: 'notFoundFrequencia',
         409: 'ucConflictError',
       },
     },
@@ -143,7 +143,7 @@ export const frequenciaRoutes = new Elysia({
       }),
       response: {
         204: t.Null(),
-        404: 'notFound',
+        404: 'notFoundFrequencia',
       },
     },
   )

@@ -271,15 +271,21 @@ const successCursos = t.Object(
   },
 )
 
-/** Model Injection Pattern */
+/**
+ * Model Injection Pattern
+ *
+ * ⚠️ Chaves de modelos são registradas em escopo GLOBAL no Elysia.
+ * Use sufixos por módulo (ex.: notFoundCurso) para evitar colisões
+ * e sobrescrita de schemas entre módulos.
+ */
 export const CursoModel = new Elysia({ name: 'CursoModel' }).model({
   createCurso,
   cursoHasMatriculas,
   nomeMatrizConflictError,
-  notFound,
+  notFoundCurso: notFound,
   successCurso,
   successCursoCreated,
   successCursos,
   updateCurso,
-  validationError,
+  validationErrorCurso: validationError,
 })

@@ -106,7 +106,7 @@ export const importacaoMatriculaRoutes = new Elysia({
         summary: 'Listar relatórios de importação',
       },
       response: {
-        200: 'successReportsList',
+        200: 'successReportsListMatricula',
       },
     },
   )
@@ -140,9 +140,9 @@ export const importacaoMatriculaRoutes = new Elysia({
         }),
       }),
       response: {
-        200: 'successReportDetail',
-        400: 'validationError',
-        404: 'reportNotFoundError',
+        200: 'successReportDetailMatricula',
+        400: 'validationErrorImportacaoMatricula',
+        404: 'reportNotFoundErrorMatricula',
       },
     },
   )
@@ -177,9 +177,9 @@ export const importacaoMatriculaRoutes = new Elysia({
         }),
       }),
       response: {
-        200: 'successReportErrors',
-        400: 'validationError',
-        404: 'reportNotFoundError',
+        200: 'successReportErrorsMatricula',
+        400: 'validationErrorImportacaoMatricula',
+        404: 'reportNotFoundErrorMatricula',
       },
     },
   )
@@ -236,10 +236,10 @@ export const importacaoMatriculaRoutes = new Elysia({
         summary: 'Importar matrículas via XLSX',
       },
       response: {
-        201: 'successImport',
-        400: 'validationError',
-        413: 'fileTooLargeError',
-        503: 'concurrentError',
+        201: 'successImportMatricula',
+        400: 'validationErrorImportacaoMatricula',
+        413: 'fileTooLargeErrorMatricula',
+        503: 'concurrentErrorMatricula',
       },
     },
   )
