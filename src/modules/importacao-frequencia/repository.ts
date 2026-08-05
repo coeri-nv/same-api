@@ -1,9 +1,7 @@
-import { and, asc, desc, eq, ilike } from 'drizzle-orm'
+import { asc, desc, eq } from 'drizzle-orm'
 
 import { db } from '@/database/client'
 import {
-  curso as cursoTable,
-  estudante as estudanteTable,
   importReportError as importReportErrorTable,
   importReport as importReportTable,
   matricula as matriculaTable,
@@ -18,12 +16,6 @@ import { toImportReportErrorResponse, toImportReportResponse } from './mappers'
 // Tipos de retorno
 // ---------------------------------------------------------------------------
 
-export interface ImportReferenceIds {
-  cursoId: string
-  estudanteId: string
-  matriculaId: string
-}
-
 export interface ImportReportWithErrorsResult {
   errors: ImportReportErrorResponseDTO[]
   report: ImportReportResponseDTO
@@ -34,16 +26,6 @@ export interface ImportReportWithErrorsResult {
 // ---------------------------------------------------------------------------
 
 export abstract class ImportacaoFrequenciaRepository {
-  static async findCursoByNome(nome: string): Promise<null | { id: string; nome: string }> {
-    const [curso] = await db
-      .select({ id: cursoTable.id, nome: cursoTable.nome })
-      .from(cursoTable)
-      .where(ilike(cursoTable.nome, nome.trim()))
-      .limit(1)
-
-    return curso ?? null
-  }
-
   static async findErrorsByReportId(reportId: string): Promise<ImportReportErrorResponseDTO[]> {
     CommonValidators.id(reportId)
 
@@ -56,46 +38,7 @@ export abstract class ImportacaoFrequenciaRepository {
     return errors.map(toImportReportErrorResponse)
   }
 
-  static async findEstudanteByEmail(email: string): Promise<null | { id: string; nome: string }> {
-    const [estudante] = await db
-      .select({ id: estudanteTable.id, nome: estudanteTable.nome })
-      .from(estudanteTable)
-      .where(eq(estudanteTable.email, email.toLowerCase().trim()))
-      .limit(1)
-
-    return estudante ?? null
-  }
-
-  static async findEstudanteByNome(nome: string): Promise<null | { id: string; nome: string }> {
-    const [estudante] = await db
-      .select({ id: estudanteTable.id, nome: estudanteTable.nome })
-      .from(estudanteTable)
-      .where(ilike(estudanteTable.nome, nome.trim()))
-      .limit(1)
-
-    return estudante ?? null
-  }
-
-  static async findMatriculaByCodigo(
-    codigo: string,
-  ): Promise<null | { codigoMatricula: string; cursoId: string; id: string }> {
-    const [matricula] = await db
-      .select({
-        codigoMatricula: matriculaTable.codigoMatricula,
-        cursoId: matriculaTable.cursoId,
-        id: matriculaTable.id,
-      })
-      .from(matriculaTable)
-      .where(eq(matriculaTable.codigoMatricula, codigo.trim()))
-      .limit(1)
-
-    return matricula ?? null
-  }
-
-  static async findMatriculaByEstudanteAndCurso(
-    estudanteId: string,
-    cursoId: string,
-  ): Promise<null | {
+  static async findMatriculaByCodigo(codigo: string): Promise<null | {
     codigoMatricula: string
     cursoId: string
     estudanteId: string
@@ -109,7 +52,7 @@ export abstract class ImportacaoFrequenciaRepository {
         id: matriculaTable.id,
       })
       .from(matriculaTable)
-      .where(and(eq(matriculaTable.estudanteId, estudanteId), eq(matriculaTable.cursoId, cursoId)))
+      .where(eq(matriculaTable.codigoMatricula, codigo.trim()))
       .limit(1)
 
     return matricula ?? null

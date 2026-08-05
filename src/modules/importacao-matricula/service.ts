@@ -15,6 +15,7 @@ import { ErrorCode } from '@/errors/error-codes'
 import { HttpStatusCode } from '@/errors/http-status-codes'
 import { clearProcessing, setProcessing } from '@/modules/health/processing'
 import { batchInsert } from '@/utils/batch-insert'
+import { extrairMensagemErro, LIMITES_COLUNAS, truncarTexto } from '@/utils/error-messages'
 import { formatDateISO, parseDateFlexivel } from '@/validation/parse-date'
 import { sanitizeString } from '@/validation/sanitize'
 
@@ -298,14 +299,20 @@ export abstract class ImportacaoMatriculaService {
           } catch (error) {
             // Erro inesperado na linha → registra e continua
             processedRows++
-            const errorMessage = error instanceof Error ? error.message : String(error)
+            const errorMessage = extrairMensagemErro(error)
 
             erros.push({
               column: null,
-              error: errorMessage,
-              registration: row.matricula?.trim() ?? null,
+              error: truncarTexto(errorMessage, LIMITES_COLUNAS.error) ?? '',
+              registration: truncarTexto(
+                row.matricula?.trim() ?? null,
+                LIMITES_COLUNAS.registration,
+              ),
               rowNumber,
-              studentName: row.nome_estudante?.trim() ?? null,
+              studentName: truncarTexto(
+                row.nome_estudante?.trim() ?? null,
+                LIMITES_COLUNAS.studentName,
+              ),
               value: null,
             })
 
@@ -371,7 +378,8 @@ export abstract class ImportacaoMatriculaService {
       // modificação no banco (nada a reverter).
       if (reportId) {
         const durationMs = Date.now() - startTime
-        const errorMessage = error instanceof Error ? error.message : String(error)
+        const errorMessage =
+          truncarTexto(extrairMensagemErro(error), LIMITES_COLUNAS.reportError) ?? ''
 
         // Persiste erros de linha mesmo em caso de falha fatal
         await ImportReportRepository.addManyErrors(
@@ -413,7 +421,7 @@ export abstract class ImportacaoMatriculaService {
       // Erro genérico (não AppError ou sem details) — encapsula em AppError
       throw new AppError(
         ErrorCode.INTERNAL_ERROR,
-        error instanceof Error ? error.message : String(error),
+        extrairMensagemErro(error),
         HttpStatusCode.INTERNAL_SERVER_ERROR,
         { rollback: transacaoIniciada },
       )

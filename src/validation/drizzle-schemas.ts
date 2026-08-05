@@ -137,8 +137,10 @@ const _cursoInsert = createInsertSchema(cursoTable, {
   }),
   nome: T.String({
     description: 'Nome completo do curso',
-    examples: ['Ciência da Computação'],
-    maxLength: 150,
+    examples: [
+      'Curso Superior de Tecnologia em Análise e Desenvolvimento de Sistemas - Tecnologia',
+    ],
+    maxLength: 255,
     minLength: 1,
   }),
   prazoIntegralizacaoSemestres: T.Integer({
@@ -168,8 +170,10 @@ const _cursoUpdate = createUpdateSchema(cursoTable, {
   nome: T.Optional(
     T.String({
       description: 'Novo nome do curso',
-      examples: ['Engenharia de Software'],
-      maxLength: 150,
+      examples: [
+        'Curso Superior de Tecnologia em Análise e Desenvolvimento de Sistemas - Tecnologia',
+      ],
+      maxLength: 255,
       minLength: 1,
     }),
   ),
@@ -219,17 +223,17 @@ const _estudanteInsert = createInsertSchema(estudanteTable, {
   email: T.String({
     description: 'Email único do estudante',
     examples: ['joao@example.com'],
-    maxLength: 150,
+    maxLength: 255,
   }),
   nome: T.String({
     description: 'Nome completo do estudante',
     examples: ['João Silva'],
-    maxLength: 150,
+    maxLength: 255,
     minLength: 1,
   }),
   nomeSocial: T.Optional(
     T.Union([
-      T.String({ description: 'Nome social', examples: ['Joana'], maxLength: 150 }),
+      T.String({ description: 'Nome social', examples: ['Joana'], maxLength: 255 }),
       T.Null(),
     ]),
   ),
@@ -252,20 +256,20 @@ const _estudanteUpdate = createUpdateSchema(estudanteTable, {
     T.String({
       description: 'Novo email (será validado contra duplicação)',
       examples: ['novo@example.com'],
-      maxLength: 150,
+      maxLength: 255,
     }),
   ),
   nome: T.Optional(
     T.String({
       description: 'Novo nome completo',
       examples: ['João da Silva'],
-      maxLength: 150,
+      maxLength: 255,
       minLength: 1,
     }),
   ),
   nomeSocial: T.Optional(
     T.Union([
-      T.String({ description: 'Novo nome social', examples: ['Joana'], maxLength: 150 }),
+      T.String({ description: 'Novo nome social', examples: ['Joana'], maxLength: 255 }),
       T.Null(),
     ]),
   ),
@@ -575,7 +579,7 @@ const _frequenciaInsert = createInsertSchema(frequenciaTable, {
     minimum: 1,
   }),
   classe: T.Optional(
-    T.Union([T.String({ description: 'Classe/turma', examples: ['A'], maxLength: 50 }), T.Null()]),
+    T.Union([T.String({ description: 'Classe/turma', examples: ['A'], maxLength: 255 }), T.Null()]),
   ),
   cursoId: T.String({
     description: 'ID do curso (UUID)',
@@ -587,7 +591,7 @@ const _frequenciaInsert = createInsertSchema(frequenciaTable, {
       T.String({
         description: 'Email institucional',
         examples: ['joao@instituicao.edu'],
-        maxLength: 150,
+        maxLength: 255,
       }),
       T.Null(),
     ]),
@@ -634,7 +638,7 @@ const _frequenciaInsert = createInsertSchema(frequenciaTable, {
   professor: T.String({
     description: 'Nome do professor',
     examples: ['Prof. Carlos'],
-    maxLength: 150,
+    maxLength: 255,
     minLength: 1,
   }),
   quantidadeAulas: T.Optional(
@@ -655,8 +659,8 @@ const _frequenciaInsert = createInsertSchema(frequenciaTable, {
   ),
   unidadeCurricular: T.String({
     description: 'Nome da unidade curricular',
-    examples: ['Cálculo I'],
-    maxLength: 150,
+    examples: ['Prática Profissional Integrada: Desenvolvimento de Sistemas Orientado a Objetos'],
+    maxLength: 255,
     minLength: 1,
   }),
 })
@@ -673,7 +677,7 @@ const _frequenciaUpdate = createUpdateSchema(frequenciaTable, {
   ),
   classe: T.Optional(
     T.Union([
-      T.String({ description: 'Nova classe/turma', examples: ['B'], maxLength: 50 }),
+      T.String({ description: 'Nova classe/turma', examples: ['B'], maxLength: 255 }),
       T.Null(),
     ]),
   ),
@@ -689,7 +693,7 @@ const _frequenciaUpdate = createUpdateSchema(frequenciaTable, {
       T.String({
         description: 'Novo email institucional',
         examples: ['maria@instituicao.edu'],
-        maxLength: 150,
+        maxLength: 255,
       }),
       T.Null(),
     ]),
@@ -741,7 +745,7 @@ const _frequenciaUpdate = createUpdateSchema(frequenciaTable, {
     T.String({
       description: 'Novo nome do professor',
       examples: ['Prof. Ana'],
-      maxLength: 150,
+      maxLength: 255,
       minLength: 1,
     }),
   ),
@@ -764,8 +768,8 @@ const _frequenciaUpdate = createUpdateSchema(frequenciaTable, {
   unidadeCurricular: T.Optional(
     T.String({
       description: 'Novo nome da unidade curricular',
-      examples: ['Cálculo II'],
-      maxLength: 150,
+      examples: ['Prática Profissional Integrada: Desenvolvimento de Sistemas Orientado a Objetos'],
+      maxLength: 255,
       minLength: 1,
     }),
   ),

@@ -3,7 +3,6 @@ import * as XLSX from 'xlsx'
 
 import { db } from '@/database/client'
 import {
-  curso as cursoTable,
   frequencia as frequenciaTable,
   importReportError as importReportErrorTable,
   importReport as importReportTable,
@@ -13,6 +12,7 @@ import { ErrorCode } from '@/errors/error-codes'
 import { HttpStatusCode } from '@/errors/http-status-codes'
 import { clearProcessing, setProcessing } from '@/modules/health/processing'
 import { batchInsert } from '@/utils/batch-insert'
+import { extrairMensagemErro, LIMITES_COLUNAS, truncarTexto } from '@/utils/error-messages'
 import { sanitizeString } from '@/validation/sanitize'
 
 import type {
@@ -59,12 +59,6 @@ interface ErroLinha {
   rowNumber: number
   studentName: null | string
   value: null | string
-}
-
-interface ReferenciasLinha {
-  cursoId: string
-  estudanteId: string
-  matriculaId: string
 }
 
 type TxClient = Parameters<Parameters<typeof db.transaction>[0]>[0]
@@ -140,9 +134,8 @@ export abstract class ImportacaoFrequenciaService {
    * 1. Parse e validação estrutural do XLSX (fora de transação)
    * 2. Criação do relatório de importação (fora de transação)
    * 3. Processamento linha a linha em transação:
-   *    - Busca estudante por nome (ou email)
-   *    - Busca curso por nome
-   *    - Busca matrícula por código
+   *    - Busca a matrícula pelo código (link principal; o código é a fonte da
+   *      verdade do vínculo estudante + curso)
    *    - Cria registro de frequência
    * 4. Atualização final do relatório com contagens e erros
    *
@@ -235,17 +228,7 @@ export abstract class ImportacaoFrequenciaService {
 
       reportId = report.id
 
-      // --- 4. Carregar referências existentes (cached para buscas rápidas) ---
-      const cursosExistentes = await db
-        .select({ id: cursoTable.id, nome: cursoTable.nome })
-        .from(cursoTable)
-      const cursoNomeToId = new Map<string, string>()
-      for (const c of cursosExistentes) {
-        const key = c.nome.toLowerCase().trim()
-        cursoNomeToId.set(key, c.id)
-      }
-
-      // --- 5. Transação de dados ---
+      // --- 4. Transação de dados ---
       let successRows = 0
       let processedRows = 0
 
@@ -261,7 +244,7 @@ export abstract class ImportacaoFrequenciaService {
           const rowNumber = i + 2 // +2 = header + first data row
 
           try {
-            const ok = await this.processarLinha(tx, row, rowNumber, cursoNomeToId)
+            const ok = await this.processarLinha(tx, row)
 
             if (ok) {
               successRows++
@@ -278,14 +261,17 @@ export abstract class ImportacaoFrequenciaService {
           } catch (error) {
             // Erro inesperado na linha → registra e continua
             processedRows++
-            const errorMessage = error instanceof Error ? error.message : String(error)
+            const errorMessage = extrairMensagemErro(error)
 
             erros.push({
               column: null,
-              error: errorMessage,
-              registration: row.matricula?.trim() ?? null,
+              error: truncarTexto(errorMessage, LIMITES_COLUNAS.error) ?? '',
+              registration: truncarTexto(
+                row.matricula?.trim() ?? null,
+                LIMITES_COLUNAS.registration,
+              ),
               rowNumber,
-              studentName: row.estudante?.trim() ?? null,
+              studentName: truncarTexto(row.estudante?.trim() ?? null, LIMITES_COLUNAS.studentName),
               value: null,
             })
 
@@ -297,7 +283,7 @@ export abstract class ImportacaoFrequenciaService {
         }
       })
 
-      // --- 6. Persistir erros e finalizar relatório ---
+      // --- 5. Persistir erros e finalizar relatório ---
       const durationMs = Date.now() - startTime
 
       await ImportReportRepository.addManyErrors(
@@ -342,7 +328,8 @@ export abstract class ImportacaoFrequenciaService {
     } catch (error) {
       if (reportId) {
         const durationMs = Date.now() - startTime
-        const errorMessage = error instanceof Error ? error.message : String(error)
+        const errorMessage =
+          truncarTexto(extrairMensagemErro(error), LIMITES_COLUNAS.reportError) ?? ''
 
         await ImportReportRepository.addManyErrors(
           erros.map((e) => ({
@@ -381,7 +368,7 @@ export abstract class ImportacaoFrequenciaService {
 
       throw new AppError(
         ErrorCode.INTERNAL_ERROR,
-        error instanceof Error ? error.message : String(error),
+        extrairMensagemErro(error),
         HttpStatusCode.INTERNAL_SERVER_ERROR,
         { rollback: transacaoIniciada },
       )
@@ -402,75 +389,6 @@ export abstract class ImportacaoFrequenciaService {
   // -----------------------------------------------------------------------
   // Processamento de uma única linha (dentro da transação)
   // -----------------------------------------------------------------------
-
-  private static async buscarReferencias(
-    row: XLSXRow,
-    cursoNomeToId: Map<string, string>,
-  ): Promise<ReferenciasLinha> {
-    const nomeEstudante = this.cellToString(row.estudante).trim()
-    const nomeCurso = this.cellToString(row.curso).trim()
-    const codigoMatricula = this.cellToString(row.matricula).trim()
-    const emailInstitucional = this.cellToString(row.email_institucional).toLowerCase().trim()
-
-    // 1. Buscar estudante por nome
-    let estudante = await ImportacaoFrequenciaRepository.findEstudanteByNome(nomeEstudante)
-
-    // Se não encontrou por nome, tenta por email
-    if (!estudante && emailInstitucional) {
-      estudante = await ImportacaoFrequenciaRepository.findEstudanteByEmail(emailInstitucional)
-    }
-
-    if (!estudante) {
-      throw new Error(
-        `Estudante não encontrado: "${nomeEstudante}". Verifique se o estudante está cadastrado no sistema.`,
-      )
-    }
-
-    // 2. Buscar curso por nome
-    const cursoKey = nomeCurso.toLowerCase()
-    const cursoId = cursoNomeToId.get(cursoKey)
-
-    if (!cursoId) {
-      throw new Error(
-        `Curso não encontrado: "${nomeCurso}". Verifique se o curso está cadastrado no sistema.`,
-      )
-    }
-
-    // 3. Buscar matrícula pelo código
-    let matriculaId: string
-
-    if (codigoMatricula) {
-      const matricula = await ImportacaoFrequenciaRepository.findMatriculaByCodigo(codigoMatricula)
-
-      if (!matricula) {
-        throw new Error(
-          `Matrícula não encontrada: "${codigoMatricula}". Verifique se o código está correto.`,
-        )
-      }
-
-      matriculaId = matricula.id
-    } else {
-      // Se não tem código, busca pelo par estudante+curso
-      const matricula = await ImportacaoFrequenciaRepository.findMatriculaByEstudanteAndCurso(
-        estudante.id,
-        cursoId,
-      )
-
-      if (!matricula) {
-        throw new Error(
-          `Nenhuma matrícula encontrada para o estudante "${nomeEstudante}" no curso "${nomeCurso}".`,
-        )
-      }
-
-      matriculaId = matricula.id
-    }
-
-    return {
-      cursoId,
-      estudanteId: estudante.id,
-      matriculaId,
-    }
-  }
 
   /** Converte qualquer valor de célula XLSX para string de forma segura. */
   private static cellToString(val: unknown): string {
@@ -582,20 +500,28 @@ export abstract class ImportacaoFrequenciaService {
   }
 
   // -----------------------------------------------------------------------
-  // Resolução de referências (estudante, curso, matrícula)
+  // Resolução de referências (matrícula pelo código)
   // -----------------------------------------------------------------------
 
-  private static async processarLinha(
-    tx: TxClient,
-    row: XLSXRow,
-    rowNumber: number,
-    cursoNomeToId: Map<string, string>,
-  ): Promise<boolean> {
+  private static async processarLinha(tx: TxClient, row: XLSXRow): Promise<boolean> {
     // Extrair dados da linha (lança erro se inválido)
     const dados = this.extrairDadosLinha(row)
 
-    // Buscar referências (lança erro se não encontrado)
-    const refs = await this.buscarReferencias(row, cursoNomeToId)
+    // Resolver a matrícula pelo código — o código é a fonte da verdade do
+    // vínculo estudante + curso (os nomes do arquivo não são consultados)
+    const codigoMatricula = this.cellToString(row.matricula).trim()
+
+    if (!codigoMatricula) {
+      throw new Error('Código de matrícula é obrigatório para importar a frequência')
+    }
+
+    const matricula = await ImportacaoFrequenciaRepository.findMatriculaByCodigo(codigoMatricula)
+
+    if (!matricula) {
+      throw new Error(
+        `Matrícula não encontrada: "${codigoMatricula}". Verifique se o código está correto.`,
+      )
+    }
 
     // Verificar duplicata (matrícula + UC já existe?)
     const existingFrequencia = await tx
@@ -603,7 +529,7 @@ export abstract class ImportacaoFrequenciaService {
       .from(frequenciaTable)
       .where(
         and(
-          eq(frequenciaTable.matriculaId, refs.matriculaId),
+          eq(frequenciaTable.matriculaId, matricula.id),
           eq(frequenciaTable.unidadeCurricular, dados.unidadeCurricular),
         ),
       )
@@ -612,7 +538,7 @@ export abstract class ImportacaoFrequenciaService {
     if (existingFrequencia.length > 0) {
       // Se já existe, registra como erro de linha mas não para a importação
       throw new Error(
-        `Frequência já cadastrada para a matrícula "${row.matricula?.trim() ?? refs.matriculaId}" ` +
+        `Frequência já cadastrada para a matrícula "${codigoMatricula}" ` +
           `na unidade curricular "${dados.unidadeCurricular}"`,
       )
     }
@@ -623,11 +549,11 @@ export abstract class ImportacaoFrequenciaService {
       .values({
         aulasPeriodo: dados.aulasPeriodo,
         classe: dados.classe,
-        cursoId: refs.cursoId,
+        cursoId: matricula.cursoId,
         emailInstitucional: dados.emailInstitucional,
-        estudanteId: refs.estudanteId,
+        estudanteId: matricula.estudanteId,
         faltas: dados.faltas,
-        matriculaId: refs.matriculaId,
+        matriculaId: matricula.id,
         percentualFaltasNoPeriodo: dados.percentualFaltasNoPeriodo,
         percentualFaltasTotal: dados.percentualFaltasTotal,
         professor: dados.professor,

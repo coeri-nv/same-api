@@ -75,7 +75,7 @@ export const importReportError = pgTable('import_report_error', {
     .defaultNow()
     .notNull(),
 
-  error: varchar('error', { length: 500 }).notNull(),
+  error: varchar('error', { length: 1000 }).notNull(),
 
   id: uuid('id')
     .$defaultFn(() => uuidv7())
@@ -89,9 +89,9 @@ export const importReportError = pgTable('import_report_error', {
 
   rowNumber: integer('row_number').notNull(),
 
-  studentName: varchar('student_name', { length: 150 }),
+  studentName: varchar('student_name', { length: 255 }),
 
-  value: varchar('value', { length: 255 }),
+  value: varchar('value', { length: 500 }),
 })
 
 export const estudante = pgTable('estudante', {
@@ -104,15 +104,15 @@ export const estudante = pgTable('estudante', {
     .defaultNow()
     .notNull(),
 
-  email: varchar('email', { length: 150 }).notNull().unique(),
+  email: varchar('email', { length: 255 }).notNull().unique(),
 
   id: uuid('id')
     .$defaultFn(() => uuidv7())
     .primaryKey(),
 
-  nome: varchar('nome', { length: 150 }).notNull(),
+  nome: varchar('nome', { length: 255 }).notNull(),
 
-  nomeSocial: varchar('nome_social', { length: 150 }),
+  nomeSocial: varchar('nome_social', { length: 255 }),
 
   updatedAt: timestamp('updated_at', {
     mode: 'date',
@@ -138,7 +138,7 @@ export const curso = pgTable(
 
     matrizVinculo: integer('matriz_vinculo').notNull(),
 
-    nome: varchar('nome', { length: 150 }).notNull(),
+    nome: varchar('nome', { length: 255 }).notNull(),
 
     prazoIntegralizacaoSemestres: smallint('prazo_integralizacao_semestres').notNull(),
 
@@ -283,7 +283,7 @@ export const frequencia = pgTable(
   {
     aulasPeriodo: integer('aulas_periodo').notNull(),
 
-    classe: varchar('classe', { length: 50 }),
+    classe: varchar('classe', { length: 255 }),
 
     createdAt: timestamp('created_at', {
       mode: 'date',
@@ -296,7 +296,7 @@ export const frequencia = pgTable(
       .notNull()
       .references(() => curso.id),
 
-    emailInstitucional: varchar('email_institucional', { length: 150 }),
+    emailInstitucional: varchar('email_institucional', { length: 255 }),
 
     estudanteId: uuid('estudante_id')
       .notNull()
@@ -328,13 +328,13 @@ export const frequencia = pgTable(
       scale: 2,
     }),
 
-    professor: varchar('professor', { length: 150 }).notNull(),
+    professor: varchar('professor', { length: 255 }).notNull(),
 
     quantidadeAulas: integer('quantidade_aulas'),
 
     situacaoUC: varchar('situacao_uc', { length: 50 }).notNull().default('Em curso'),
 
-    unidadeCurricular: varchar('unidade_curricular', { length: 150 }).notNull(),
+    unidadeCurricular: varchar('unidade_curricular', { length: 255 }).notNull(),
 
     updatedAt: timestamp('updated_at', {
       mode: 'date',

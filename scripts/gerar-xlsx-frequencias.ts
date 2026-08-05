@@ -570,8 +570,10 @@ function gerarPoolEstudantes(tamanho: number): DadosEstudante[] {
     const email = gerarEmailUnico(nome)
     const anoMatricula = randomInt(2022, 2026)
     const semestreMatricula = randomInt(1, 2)
+    // Nome curto, como nos arquivos reais — difere do nome completo
+    // cadastrado pela importação de matrículas ("Curso Superior de ...")
     pool.push({
-      curso: `Curso Superior de ${faker.helpers.arrayElement(CURSOS)}`,
+      curso: faker.helpers.arrayElement(CURSOS),
       email,
       matricula: `${anoMatricula}.${semestreMatricula}.${String(++idx).padStart(4, '0')}`,
       nome: nome.toUpperCase(),
