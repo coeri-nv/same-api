@@ -6,10 +6,20 @@
  *   bun run gerar:frequencias -- [quantidade] [flags]   # via script do package.json
  *
  * Exemplos:
- *   bun run gerar:frequencias                             # 10.000 linhas (padrão)
- *   bun run gerar:frequencias -- 500                      # 500 linhas
+ *   bun run gerar:frequencias                             # 500 linhas (padrão)
+ *   bun run gerar:frequencias -- 1000                     # 1.000 linhas
+ *   bun run gerar:frequencias -- --arquivo-matriculas matriculas_para_importar_20260806T120000.xlsx
  *   bun run gerar:frequencias -- 500 --erro-email 5       # 5% com email inválido
  *   bun run gerar:frequencias -- --erro-faltas 3 --erro-professor 10
+ *
+ * Compatibilidade com matrículas:
+ *   --arquivo-matriculas <caminho>  Usa as matrículas reais de um arquivo XLSX
+ *                                   gerado por gerar:matriculas, evitando erros
+ *                                   de "Matrícula não encontrada" na importação.
+ *                                   Se omitido, o script tenta detectar
+ *                                   automaticamente o arquivo mais recente
+ *                                   matriculas_para_importar_*.xlsx; se não
+ *                                   houver nenhum, gera estudantes aleatórios.
  *
  * Flags de erro (percentual 0-100):
  *   --erro-email           Email institucional inválido (sem @)
@@ -32,6 +42,7 @@
  */
 
 import { faker } from '@faker-js/faker/locale/pt_BR'
+import { readdirSync, statSync } from 'node:fs'
 import * as XLSX from 'xlsx'
 
 // ============================================================================
@@ -269,9 +280,14 @@ interface ErrosConfig {
   [flag: string]: number // percentual 0-100
 }
 
-function parseArgs(): { erros: ErrosConfig; quantidade: number } {
+function parseArgs(): {
+  arquivoMatriculas: null | string
+  erros: ErrosConfig
+  quantidade: number
+} {
   const args = process.argv.slice(2)
   const erros: ErrosConfig = {}
+  let arquivoMatriculas: null | string = null
   let quantidade = 500
 
   for (let i = 0; i < args.length; i++) {
@@ -279,6 +295,20 @@ function parseArgs(): { erros: ErrosConfig; quantidade: number } {
 
     if (arg === '--help' || arg === '-h') {
       showHelp()
+    }
+
+    if (arg === '--arquivo-matriculas') {
+      const value = args[++i]
+
+      if (value === undefined || value.startsWith('--')) {
+        console.error(
+          `❌ Flag "${arg}" requer um caminho de arquivo. Ex: ${arg} matriculas_para_importar_20260806T120000.xlsx`,
+        )
+        process.exit(1)
+      }
+
+      arquivoMatriculas = value
+      continue
     }
 
     if (arg.startsWith('--')) {
@@ -315,7 +345,7 @@ function parseArgs(): { erros: ErrosConfig; quantidade: number } {
     }
   }
 
-  return { erros, quantidade }
+  return { arquivoMatriculas, erros, quantidade }
 }
 
 function showHelp(): never {
@@ -330,21 +360,32 @@ function showHelp(): never {
   bun run scripts/gerar-xlsx-frequencias.ts [quantidade] [flags]
 
 \x1b[33mArgumentos:\x1b[0m
-  \x1b[36mquantidade\x1b[0m          Número de linhas a gerar (padrão: 10.000)
+  \x1b[36mquantidade\x1b[0m          Número de linhas a gerar (padrão: 500)
+
+\x1b[33mCompatibilidade com matrículas:\x1b[0m
+  \x1b[36m--arquivo-matriculas <caminho>\x1b[0m  Usa matrículas reais de um XLSX gerado por
+                gerar:matriculas (evita "Matrícula não encontrada"). Se omitido,
+                detecta o arquivo matriculas_para_importar_*.xlsx mais recente;
+                sem nenhum, gera estudantes aleatórios.
 
 \x1b[33mFlags de erro (percentual 0-100):\x1b[0m
 ${erroFlags}
 
 \x1b[33mExemplos:\x1b[0m
-  bun run gerar:frequencias                            ${'# 10.000 linhas (padrão)'}
-  bun run gerar:frequencias -- 500                     ${'# 500 linhas'}
+  bun run gerar:frequencias                            ${'# 500 linhas (padrão)'}
+  bun run gerar:frequencias -- 1000                    ${'# 1.000 linhas'}
+  bun run gerar:frequencias -- --arquivo-matriculas matriculas_para_importar_20260806T120000.xlsx
   bun run gerar:frequencias -- 500 --erro-email 5      ${'# 5% com email inválido'}
   bun run gerar:frequencias -- --erro-faltas 3 --erro-professor 10
 `)
   process.exit(0)
 }
 
-const { erros: CLI_ERRORS, quantidade: QUANTIDADE } = parseArgs()
+const {
+  arquivoMatriculas: CLI_ARQUIVO_MATRICULAS,
+  erros: CLI_ERRORS,
+  quantidade: QUANTIDADE,
+} = parseArgs()
 
 // ============================================================================
 // COLUNAS
@@ -406,16 +447,122 @@ function randomInt(min: number, max: number): number {
 }
 
 // ============================================================================
-// GERADORES DE DADOS
+// LEITURA E GERAÇÃO DE DADOS
 // ============================================================================
 
-let emailSet = new Set<string>()
+const emailSet = new Set<string>()
 
 interface DadosEstudante {
+  campus: string
+  coordenacao: string
   curso: string
   email: string
   matricula: string
   nome: string
+}
+
+/**
+ * Lê as matrículas reais de um arquivo XLSX gerado por gerar:matriculas.
+ * Usa exatamente os códigos/emails que existirão no banco após a importação,
+ * evitando erros de "Matrícula não encontrada" na importação de frequências.
+ * Linhas sem código de matrícula são ignoradas (falhariam na importação).
+ */
+function carregarEstudantesDoArquivoMatriculas(caminho: string): DadosEstudante[] {
+  process.stdout.write(`📂 Lendo matrículas de ${caminho}...\n`)
+
+  let workbook: XLSX.WorkBook
+
+  try {
+    workbook = XLSX.readFile(caminho)
+  } catch (error) {
+    console.error(`\n\x1b[31m❌ Não foi possível ler o arquivo "${caminho}".\x1b[0m`)
+    console.error(`   ${error instanceof Error ? error.message : String(error)}`)
+    process.exit(1)
+  }
+
+  const sheetName = workbook.SheetNames[0]
+
+  if (!sheetName) {
+    console.error(`\n\x1b[31m❌ O arquivo "${caminho}" não contém nenhuma planilha.\x1b[0m`)
+    process.exit(1)
+  }
+
+  const sheet = workbook.Sheets[sheetName]
+
+  if (!sheet || !sheet['!ref']) {
+    console.error(`\n\x1b[31m❌ O arquivo "${caminho}" está vazio ou corrompido.\x1b[0m`)
+    process.exit(1)
+  }
+
+  const linhasArquivo = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, {
+    defval: '',
+    raw: false,
+  })
+
+  const pool: DadosEstudante[] = []
+  const matriculasVistas = new Set<string>()
+  let linhasIgnoradas = 0
+
+  for (const linha of linhasArquivo) {
+    const matricula = String(linha.matricula ?? '').trim()
+    const email = String(linha.email_institucional ?? '').trim()
+    const nome = String(linha.nome_estudante ?? '').trim()
+    const curso = String(linha.curso ?? '').trim()
+
+    // Linhas que falhariam na importação de matrículas (código vazio, email
+    // inválido, nome ou curso vazios) nunca chegam ao banco — ignorá-las evita
+    // erros de "Matrícula não encontrada" na importação de frequências.
+    if (!matricula || !email.includes('@') || !nome || !curso) {
+      linhasIgnoradas++
+      continue
+    }
+
+    // Um mesmo código de matrícula só pode aparecer uma vez no pool
+    if (matriculasVistas.has(matricula)) continue
+    matriculasVistas.add(matricula)
+
+    pool.push({
+      campus: String(linha.campus ?? 'Campus Naviraí').trim() || 'Campus Naviraí',
+      coordenacao: String(linha.coordenacao ?? '').trim(),
+      curso,
+      email,
+      matricula,
+      nome,
+    })
+  }
+
+  if (linhasIgnoradas > 0) {
+    console.warn(
+      `⚠️  ${linhasIgnoradas} linha(s) ignorada(s) do arquivo de matrículas ` +
+        '(falhariam na importação e não existiriam no banco).',
+    )
+  }
+
+  if (pool.length === 0) {
+    console.error(
+      `\n\x1b[31m❌ Nenhum estudante com código de matrícula válido em "${caminho}".\x1b[0m`,
+    )
+    process.exit(1)
+  }
+
+  return pool
+}
+
+/** Procura pelo arquivo matriculas_para_importar_*.xlsx modificado mais recentemente. */
+function detectarArquivoMatriculasMaisRecente(): null | string {
+  try {
+    const candidatos = readdirSync(process.cwd())
+      .filter((arquivo) => /^matriculas_para_importar_.*\.xlsx$/i.test(arquivo))
+      .map((arquivo) => ({
+        arquivo,
+        mtimeMs: statSync(arquivo).mtimeMs,
+      }))
+      .sort((a, b) => b.mtimeMs - a.mtimeMs)
+
+    return candidatos[0]?.arquivo ?? null
+  } catch {
+    return null
+  }
 }
 
 function gerarEmailUnico(nome: string): string {
@@ -431,22 +578,37 @@ function gerarEmailUnico(nome: string): string {
   return `${normalizar(primeiro)}.${faker.string.alphanumeric(8)}@${faker.helpers.arrayElement(EMAIL_PROVEDORES)}`
 }
 
+// ============================================================================
+// GERAÇÃO DAS LINHAS DE FREQUÊNCIA
+// ============================================================================
+
 /**
  * Gera as linhas da planilha seguindo o formato de colunas da frequência.
  * Cada estudante aparece múltiplas vezes (uma por UC), simulando
  * o cenário real de um aluno cursando várias disciplinas.
  */
-function gerarLinhas(quantidade: number, errosConfig: ErrosConfig): LinhaFrequencia[] {
-  resetEmailSet()
+function gerarLinhas(
+  quantidade: number,
+  errosConfig: ErrosConfig,
+  poolEstudantes: DadosEstudante[],
+): LinhaFrequencia[] {
   const linhas: LinhaFrequencia[] = []
 
-  process.stdout.write('👤 Gerando pool de estudantes...\n')
+  // Cada estudante pode cursar no máximo UNIDADES_CURRICULARES UCs distintas.
+  // Com o pool vindo do arquivo de matrículas, o tamanho é independente da
+  // quantidade pedida — limita o alvo para não entrar em loop infinito.
+  const capacidadeMaxima = poolEstudantes.length * UNIDADES_CURRICULARES.length
+  const totalAlvo = Math.min(quantidade, capacidadeMaxima)
 
-  // Gera o pool fixo de estudantes (cada um aparecerá em várias UCs)
-  const poolEstudantes = gerarPoolEstudantes(calcularTamanhoPool(quantidade))
+  if (totalAlvo < quantidade) {
+    console.warn(
+      `⚠️  Pool de ${poolEstudantes.length} estudantes limita a geração a ${capacidadeMaxima} ` +
+        'linhas (30 UCs por estudante). Gerando o máximo possível.',
+    )
+  }
 
   process.stdout.write(
-    `📚 Gerando ${quantidade} linhas de frequência (${poolEstudantes.length} estudantes)...\n`,
+    `📚 Gerando ${totalAlvo} linhas de frequência (${poolEstudantes.length} estudantes)...\n`,
   )
 
   // Pré-calcula quais linhas serão afetadas por cada tipo de erro
@@ -472,14 +634,21 @@ function gerarLinhas(quantidade: number, errosConfig: ErrosConfig): LinhaFrequen
   const usedCombinations = new Set<string>()
   let totalGeradas = 0
   let estudanteIdx = 0
+  let inicioDoCiclo = 0
 
-  while (totalGeradas < quantidade) {
+  while (totalGeradas < totalAlvo) {
     const estudante = poolEstudantes[estudanteIdx % poolEstudantes.length]
     estudanteIdx++
 
+    // Ciclo completo do pool sem gerar nenhuma linha nova → pool saturado
+    if (estudanteIdx % poolEstudantes.length === 0) {
+      if (totalGeradas === inicioDoCiclo) break
+      inicioDoCiclo = totalGeradas
+    }
+
     // Filtra UCs que este estudante ainda não tem
     const ucsDisponiveis = UNIDADES_CURRICULARES.filter((uc) => {
-      const key = `${estudante.nome}|${uc}`
+      const key = `${estudante.matricula}|${uc}`
       return !usedCombinations.has(key)
     })
 
@@ -495,15 +664,15 @@ function gerarLinhas(quantidade: number, errosConfig: ErrosConfig): LinhaFrequen
     const ucs = faker.helpers.arrayElements(ucsDisponiveis, maxUcsNoLote)
 
     for (const uc of ucs) {
-      if (totalGeradas >= quantidade) break
+      if (totalGeradas >= totalAlvo) break
 
-      const key = `${estudante.nome}|${uc}`
+      const key = `${estudante.matricula}|${uc}`
       usedCombinations.add(key)
 
       const professor = faker.helpers.arrayElement(PROFESSORES)
       const situacaoUC = faker.helpers.arrayElement(SITUACOES_UC)
       const classe = faker.helpers.arrayElement(CLASSES)
-      const coordenacao = faker.helpers.arrayElement(COORDENACOES)
+      const coordenacao = estudante.coordenacao
 
       // Gera dados realistas de faltas
       const aulasPeriodo = randomInt(20, 80)
@@ -517,7 +686,7 @@ function gerarLinhas(quantidade: number, errosConfig: ErrosConfig): LinhaFrequen
 
       const linha: LinhaFrequencia = {
         aulas_periodo: String(aulasPeriodo),
-        campus: 'Campus Naviraí',
+        campus: estudante.campus,
         classe,
         coordenacao,
         curso: estudante.curso,
@@ -545,7 +714,7 @@ function gerarLinhas(quantidade: number, errosConfig: ErrosConfig): LinhaFrequen
       linhas.push(linha)
       totalGeradas++
 
-      process.stdout.write(`\r   🔄 ${totalGeradas}/${quantidade}`)
+      process.stdout.write(`\r   🔄 ${totalGeradas}/${totalAlvo}`)
     }
   }
 
@@ -570,10 +739,10 @@ function gerarPoolEstudantes(tamanho: number): DadosEstudante[] {
     const email = gerarEmailUnico(nome)
     const anoMatricula = randomInt(2022, 2026)
     const semestreMatricula = randomInt(1, 2)
-    // Nome curto, como nos arquivos reais — difere do nome completo
-    // cadastrado pela importação de matrículas ("Curso Superior de ...")
     pool.push({
-      curso: faker.helpers.arrayElement(CURSOS),
+      campus: 'Campus Naviraí',
+      coordenacao: faker.helpers.arrayElement(COORDENACOES),
+      curso: `Curso Superior de ${faker.helpers.arrayElement(CURSOS)}`,
       email,
       matricula: `${anoMatricula}.${semestreMatricula}.${String(++idx).padStart(4, '0')}`,
       nome: nome.toUpperCase(),
@@ -595,6 +764,8 @@ function gerarPoolEstudantes(tamanho: number): DadosEstudante[] {
       const anoMatricula = randomInt(2022, 2026)
       const semestreMatricula = randomInt(1, 2)
       pool.push({
+        campus: 'Campus Naviraí',
+        coordenacao: faker.helpers.arrayElement(COORDENACOES),
         curso: `Curso Superior de ${faker.helpers.arrayElement(CURSOS)}`,
         email,
         matricula: `${anoMatricula}.${semestreMatricula}.${String(++idx).padStart(4, '0')}`,
@@ -605,6 +776,10 @@ function gerarPoolEstudantes(tamanho: number): DadosEstudante[] {
 
   return pool
 }
+
+// ============================================================================
+// GRAVAÇÃO DA PLANILHA
+// ============================================================================
 
 function gerarXLSX(linhas: LinhaFrequencia[]): void {
   process.stdout.write('📝 Montando planilha...\n')
@@ -631,21 +806,21 @@ function gerarXLSX(linhas: LinhaFrequencia[]): void {
   process.stdout.write('✅ Planilha salva!\n')
 }
 
-// ============================================================================
-// GERADOR DE XLSX
-// ============================================================================
-
 function main() {
   console.log('')
   console.log('╔═══════════════════════════════════════════════════════════════╗')
   console.log('║     GERADOR DE PLANILHA XLSX PARA IMPORTAÇÃO FREQUÊNCIAS    ║')
   console.log('╚═══════════════════════════════════════════════════════════════╝')
   console.log('')
+  // Resolve o pool de estudantes (arquivo de matrículas ou fallback aleatório)
+  const poolEstudantes = obterPoolEstudantes(QUANTIDADE)
+
   console.log('📋 Configuração:')
   console.log(`   Quantidade:         ${QUANTIDADE} linhas`)
   console.log(`   Saída:              ${ARQUIVO_SAIDA}`)
   console.log(`   Colunas:            ${CABECALHOS.length} (formato do sistema)`)
   console.log(`   UCs/estudante:      ${UCs_POR_ESTUDANTE_MIN}-${UCs_POR_ESTUDANTE_MAX} por lote`)
+  console.log(`   Fonte estudantes:   ${poolEstudantes.fonte}`)
 
   const errosAtivos = ERROR_INJECTORS.filter((e) => (CLI_ERRORS[e.flag] ?? 0) > 0)
 
@@ -664,7 +839,7 @@ function main() {
   const startTime = Date.now()
 
   process.stdout.write('🔨 Gerando dados...\n\n')
-  const linhas = gerarLinhas(QUANTIDADE, CLI_ERRORS)
+  const linhas = gerarLinhas(QUANTIDADE, CLI_ERRORS, poolEstudantes.pool)
 
   gerarXLSX(linhas)
 
@@ -700,15 +875,16 @@ function main() {
 
   console.log(`   Unidades curriculares distintas: ${contagemUC.size}`)
 
-  // Quantos estudantes distintos foram gerados
-  const estudantesDistintos = new Set(linhas.map((l) => l.estudante))
+  // Quantos estudantes distintos foram gerados (por código de matrícula, já
+  // que o arquivo de matrículas pode repetir nomes)
+  const estudantesDistintos = new Set(linhas.map((l) => l.matricula))
   console.log(`   Estudantes distintos: ${estudantesDistintos.size}`)
 
   // Média de UCs por estudante
   const ucsPorEstudante = new Map<string, number>()
   for (const linha of linhas) {
-    const nome = linha.estudante ?? 'N/A'
-    ucsPorEstudante.set(nome, (ucsPorEstudante.get(nome) ?? 0) + 1)
+    const matricula = linha.matricula || 'N/A'
+    ucsPorEstudante.set(matricula, (ucsPorEstudante.get(matricula) ?? 0) + 1)
   }
   const media = [...ucsPorEstudante.values()].reduce((a, b) => a + b, 0) / ucsPorEstudante.size
   console.log(`   Média UCs/estudante: ${media.toFixed(1)}`)
@@ -721,11 +897,41 @@ function main() {
 }
 
 // ============================================================================
-// MAIN
+// RESOLUÇÃO DO POOL DE ESTUDANTES
 // ============================================================================
 
-function resetEmailSet() {
-  emailSet = new Set<string>()
+/**
+ * Resolve o pool de estudantes usado na geração, em ordem de prioridade:
+ * 1. Flag --arquivo-matriculas (o arquivo precisa existir)
+ * 2. Arquivo matriculas_para_importar_*.xlsx mais recente (auto-detectado)
+ * 3. Fallback: pool aleatório via faker (com aviso)
+ */
+function obterPoolEstudantes(quantidade: number): { fonte: string; pool: DadosEstudante[] } {
+  if (CLI_ARQUIVO_MATRICULAS) {
+    const pool = carregarEstudantesDoArquivoMatriculas(CLI_ARQUIVO_MATRICULAS)
+    return { fonte: `arquivo: ${CLI_ARQUIVO_MATRICULAS}`, pool }
+  }
+
+  const detectado = detectarArquivoMatriculasMaisRecente()
+
+  if (detectado) {
+    const pool = carregarEstudantesDoArquivoMatriculas(detectado)
+    return { fonte: `arquivo detectado: ${detectado}`, pool }
+  }
+
+  console.warn('')
+  console.warn('\x1b[33m ⚠️  Nenhum arquivo matriculas_para_importar_*.xlsx encontrado.\x1b[0m')
+  console.warn('   Gerando estudantes aleatórios — a importação de frequências pode')
+  console.warn('   falhar com "Matrícula não encontrada". Gere e importe as matrículas')
+  console.warn('   primeiro, ou use --arquivo-matriculas <caminho>.')
+  console.warn('')
+
+  const pool = gerarPoolEstudantes(calcularTamanhoPool(quantidade))
+  return { fonte: 'aleatório (faker)', pool }
 }
+
+// ============================================================================
+// MAIN
+// ============================================================================
 
 main()

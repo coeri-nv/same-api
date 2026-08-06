@@ -26,6 +26,13 @@ export default defineConfig([
   perfectionist.configs['recommended-natural'],
   eslintConfigPrettier,
   {
+    // Scripts JS rodados pelo node (CommonJS, ex.: preinstall) usam require()
+    files: ['scripts/**/*.js'],
+    rules: {
+      '@typescript-eslint/no-require-imports': 'off',
+    },
+  },
+  {
     rules: {
       '@typescript-eslint/consistent-type-imports': 'error',
       '@typescript-eslint/no-non-null-assertion': 'error',
