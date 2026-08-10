@@ -77,4 +77,29 @@ describe('CalendarioService.validateDateRange', () => {
   it('deve lançar AppError para dataFim vazia', () => {
     expect(() => validateDateRange('2026-02-01', '')).toThrow(AppError)
   })
+
+  it('deve aceitar semestre com exatamente 30 dias de duração', () => {
+    expect(() => validateDateRange('2026-03-01', '2026-03-31')).not.toThrow()
+  })
+
+  it('deve rejeitar semestre com menos de 30 dias de duração', () => {
+    expect(() => validateDateRange('2026-03-01', '2026-03-30')).toThrow(AppError)
+  })
+
+  it('deve rejeitar semestre de 1 dia de duração', () => {
+    expect(() => validateDateRange('2026-03-01', '2026-03-02')).toThrow(AppError)
+  })
+
+  it('deve lançar AppError com status 400 e details para duração mínima', () => {
+    try {
+      validateDateRange('2026-03-01', '2026-03-30')
+    } catch (error) {
+      expect(error).toBeInstanceOf(AppError)
+      expect((error as AppError).statusCode).toBe(HttpStatusCode.BAD_REQUEST)
+      expect((error as AppError).code).toBe(ErrorCode.VALIDATION_ERROR)
+      expect((error as AppError).details).toEqual([
+        { field: 'dataFim', message: 'Duração mínima do semestre é de 30 dias' },
+      ])
+    }
+  })
 })

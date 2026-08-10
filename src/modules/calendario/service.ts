@@ -15,6 +15,9 @@ import {
 } from './errors'
 import { CalendarioRepository } from './repository'
 
+/** Duração mínima de um semestre válido (dias). */
+const MIN_SEMESTRE_DURATION_DAYS = 30
+
 export interface CalendarioRepoMethods {
   create(data: CreateCalendarioDTO): Promise<CalendarioResponseDTO | null>
   delete(id: string): Promise<boolean>
@@ -223,6 +226,22 @@ export abstract class CalendarioService {
           {
             field: 'dataFim',
             message: 'Data de fim deve ser posterior à data de início',
+          },
+        ],
+      )
+    }
+
+    const durationDays = (fim.getTime() - inicio.getTime()) / (1000 * 60 * 60 * 24)
+
+    if (durationDays < MIN_SEMESTRE_DURATION_DAYS) {
+      throw new AppError(
+        ErrorCode.VALIDATION_ERROR,
+        'Dados inválidos',
+        HttpStatusCode.BAD_REQUEST,
+        [
+          {
+            field: 'dataFim',
+            message: `Duração mínima do semestre é de ${MIN_SEMESTRE_DURATION_DAYS} dias`,
           },
         ],
       )

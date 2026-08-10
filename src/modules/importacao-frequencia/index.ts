@@ -89,7 +89,7 @@ export const importacaoFrequenciaRoutes = new Elysia({
   // -----------------------------------------------------------------------
 
   .post(
-    '/',
+    '',
     async ({ request, set }) => {
       console.log('[ImportacaoFrequencia] Requisição recebida. Extraindo arquivo do FormData...')
 

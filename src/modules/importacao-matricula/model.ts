@@ -1,3 +1,4 @@
+import { Type } from '@sinclair/typebox'
 import { Elysia, t } from 'elysia'
 
 // ---------------------------------------------------------------------------
@@ -15,7 +16,7 @@ const validationError = t.Object(
         description: 'Detalhes dos erros de validação',
       }),
       message: t.String({ description: 'Mensagem de erro em português' }),
-      statusCode: t.Integer({ description: 'Status HTTP' }),
+      statusCode: Type.Integer({ description: 'Status HTTP' }),
     }),
     success: t.Literal(false),
   },
@@ -115,7 +116,7 @@ const importErrorEntry = t.Object(
         examples: ['202412345'],
       }),
     ),
-    rowNumber: t.Integer({
+    rowNumber: Type.Integer({
       description: 'Número da linha no arquivo (1-based, incluindo cabeçalho)',
       examples: [5],
     }),
@@ -139,7 +140,7 @@ const importErrorEntry = t.Object(
 
 const importResult = t.Object(
   {
-    coursesCreated: t.Integer({
+    coursesCreated: Type.Integer({
       description: 'Quantidade de novos cursos criados durante a importação',
       examples: [3],
     }),
@@ -154,7 +155,7 @@ const importResult = t.Object(
       description: 'Nome do arquivo importado',
       examples: ['matriculas.xlsx'],
     }),
-    processedRows: t.Integer({
+    processedRows: Type.Integer({
       description: 'Total de linhas processadas',
       examples: [150],
     }),
@@ -162,11 +163,11 @@ const importResult = t.Object(
       description: 'Status final da importação (success | failed)',
       examples: ['success'],
     }),
-    successRows: t.Integer({
+    successRows: Type.Integer({
       description: 'Linhas importadas com sucesso',
       examples: [148],
     }),
-    totalRows: t.Integer({
+    totalRows: Type.Integer({
       description: 'Total de linhas no arquivo',
       examples: [150],
     }),

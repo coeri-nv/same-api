@@ -54,6 +54,14 @@ describe('CalendarioService - DI com mock', () => {
         ),
       ).rejects.toThrow('Dados inválidos')
     })
+    it('deve rejeitar semestre com duração menor que 30 dias', async () => {
+      await expect(
+        CalendarioService.createCalendario(
+          { ...C, dataFim: '2026-02-10', dataInicio: '2026-02-01' },
+          mock(),
+        ),
+      ).rejects.toThrow('Dados inválidos')
+    })
 
     it('deve lançar erro se create retorna null', async () => {
       await expect(
@@ -85,6 +93,11 @@ describe('CalendarioService - DI com mock', () => {
       expect(
         await CalendarioService.updateCalendario(R.id, { dataFim: '2027-01-01' }, mock()),
       ).toEqual(R)
+    })
+    it('deve rejeitar update que encurte o semestre abaixo de 30 dias', async () => {
+      await expect(
+        CalendarioService.updateCalendario(R.id, { dataFim: '2026-02-15' }, mock()),
+      ).rejects.toThrow('Dados inválidos')
     })
 
     it('deve lançar não encontrado', async () => {
