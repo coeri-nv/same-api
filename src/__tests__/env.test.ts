@@ -1,6 +1,8 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { z } from 'zod'
 
+import { silenciarConsole } from '@/test-utils/silence-console'
+
 // ---------------------------------------------------------------------------
 // env.ts é um singleton com efeitos no import (parse do process.env + exit em
 // caso de erro). Cada cenário reimporta o módulo com uma query string única
@@ -8,6 +10,8 @@ import { z } from 'zod'
 // processo de teste. Como o exit é mockado (não mata o processo), em cenários
 // inválidos o módulo acaba relançando o ZodError original na importação.
 // ---------------------------------------------------------------------------
+
+silenciarConsole()
 
 type EnvShape = {
   DATABASE_URL: string
@@ -18,7 +22,6 @@ type EnvShape = {
 
 const envOriginal = { ...process.env }
 const exitOriginal = process.exit
-const consoleErrorOriginal = console.error
 
 let exitCodes: number[] = []
 
@@ -56,11 +59,9 @@ beforeEach(() => {
     exitCodes.push(code ?? 0)
     return undefined as never
   }) as typeof process.exit
-  console.error = () => {}
 })
 
 afterEach(() => {
-  console.error = consoleErrorOriginal
   restaurarProcessEnv()
 })
 

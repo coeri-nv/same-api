@@ -57,6 +57,5 @@ describe('LIMITES_COLUNAS', () => {
     expect(LIMITES_COLUNAS.value).toBeLessThanOrEqual(500)
     expect(LIMITES_COLUNAS.studentName).toBeLessThanOrEqual(255)
     expect(LIMITES_COLUNAS.registration).toBeLessThanOrEqual(30)
-    expect(LIMITES_COLUNAS.reportError).toBeLessThanOrEqual(1000)
   })
 })

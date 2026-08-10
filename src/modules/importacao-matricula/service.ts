@@ -1,4 +1,3 @@
-import { eq } from 'drizzle-orm'
 import * as XLSX from 'xlsx'
 
 import { db } from '@/database/client'
@@ -6,27 +5,17 @@ import {
   curso as cursoTable,
   estudante as estudanteTable,
   frequencia as frequenciaTable,
-  importReportError as importReportErrorTable,
-  importReport as importReportTable,
   matricula as matriculaTable,
 } from '@/database/schema'
 import { AppError } from '@/errors/AppError'
 import { ErrorCode } from '@/errors/error-codes'
 import { HttpStatusCode } from '@/errors/http-status-codes'
-import { clearProcessing, setProcessing } from '@/modules/health/processing'
-import { batchInsert } from '@/utils/batch-insert'
+import { finishProcessing, tryStartProcessing } from '@/modules/health/processing'
 import { extrairMensagemErro, LIMITES_COLUNAS, truncarTexto } from '@/utils/error-messages'
 import { formatDateISO, parseDateFlexivel } from '@/validation/parse-date'
 import { sanitizeString } from '@/validation/sanitize'
 
-import type {
-  CreateImportReportDTO,
-  CreateImportReportErrorDTO,
-  UpdateImportReportDTO,
-  XLSXRow,
-} from './dtos'
-import type { ImportReportErrorResponseDTO } from './mappers'
-import type { ImportReportWithErrorsResult } from './repository'
+import type { XLSXRow } from './dtos'
 
 import { COLUNAS_OBRIGATORIAS } from './dtos'
 import {
@@ -34,10 +23,7 @@ import {
   ImportacaoArquivoInvalidoError,
   ImportacaoColunasInvalidasError,
   ImportacaoConcorrenteError,
-  ImportacaoReportError,
-  ImportacaoReportNotFoundError,
 } from './errors'
-import { ImportacaoMatriculaRepository } from './repository'
 
 // ---------------------------------------------------------------------------
 // Tipos
@@ -85,93 +71,28 @@ interface EstudanteCache {
 type TxClient = Parameters<Parameters<typeof db.transaction>[0]>[0]
 
 // ---------------------------------------------------------------------------
-// Import Report Repository (inline)
-// ---------------------------------------------------------------------------
-
-const ImportReportRepository = {
-  async addManyErrors(data: CreateImportReportErrorDTO[]) {
-    await batchInsert(importReportErrorTable, data)
-  },
-
-  async create(data: CreateImportReportDTO) {
-    const [created] = await db.insert(importReportTable).values(data).returning()
-    return created ?? null
-  },
-
-  async update(id: string, data: UpdateImportReportDTO) {
-    const [updated] = await db
-      .update(importReportTable)
-      .set({ ...data, updatedAt: new Date() })
-      .where(eq(importReportTable.id, id))
-      .returning()
-
-    return updated ?? null
-  },
-}
-
-// ---------------------------------------------------------------------------
 // Service
 // ---------------------------------------------------------------------------
 
-let importacaoEmAndamento = false
-
 export abstract class ImportacaoMatriculaService {
-  /**
-   * Busca os erros de um relatório de importação específico.
-   */
-  static async buscarErrosPorRelatorioId(
-    reportId: string,
-  ): Promise<ImportReportErrorResponseDTO[]> {
-    // Verifica se o relatório existe
-    const report = await ImportacaoMatriculaRepository.findReportById(reportId)
-
-    if (!report) {
-      throw new ImportacaoReportNotFoundError()
-    }
-
-    return await ImportacaoMatriculaRepository.findErrorsByReportId(reportId)
-  }
-
-  // -----------------------------------------------------------------------
-  // Consultas
-  // -----------------------------------------------------------------------
-
-  /**
-   * Busca um relatório de importação pelo ID, incluindo seus erros.
-   */
-  static async buscarRelatorioPorId(id: string): Promise<ImportReportWithErrorsResult> {
-    const result = await ImportacaoMatriculaRepository.findReportWithErrors(id)
-
-    if (!result) {
-      throw new ImportacaoReportNotFoundError()
-    }
-
-    return result
-  }
-
   /**
    * Executa a importação completa de matrículas a partir de um arquivo XLSX.
    *
    * Fluxo:
    * 1. Parse e validação estrutural do XLSX (fora de transação)
-   * 2. Criação do relatório de importação (fora de transação)
+   * 2. Carregamento dos cursos existentes (preservados)
    * 3. Operações de dados em transação: exclusão de registros antigos +
    *    processamento linha a linha com criação de cursos/estudantes/matrículas
-   * 4. Atualização final do relatório com contagens e erros
    *
    * Durante toda a execução o servidor fica em modo de processamento,
    * com /health retornando 503 e as demais rotas bloqueadas pelo db-guard.
    */
   static async importar(buffer: ArrayBuffer, filename: string) {
-    // --- Prevenção de concorrência ---
-    if (importacaoEmAndamento) {
+    // --- Prevenção de concorrência (lock global compartilhado com o módulo de frequências) ---
+    if (!tryStartProcessing(`Importação de matrículas: ${filename}`)) {
       throw new ImportacaoConcorrenteError()
     }
-    importacaoEmAndamento = true
 
-    setProcessing(`Importação de matrículas: ${filename}`)
-
-    let reportId: null | string = null
     const startTime = Date.now()
     const erros: ErroLinha[] = []
     let transacaoIniciada = false
@@ -239,16 +160,7 @@ export abstract class ImportacaoMatriculaService {
         throw new ImportacaoColunasInvalidasError(colunasFaltantes, colunasExtras)
       }
 
-      // --- 3. Criar relatório de importação ---
-      const report = await ImportReportRepository.create({ filename })
-
-      if (!report) {
-        throw new ImportacaoReportError()
-      }
-
-      reportId = report.id
-
-      // --- 4. Carregar cursos existentes (preservados) ---
+      // --- 3. Carregar cursos existentes (preservados) ---
       const cursosExistentes = await db.select().from(cursoTable)
       const cursoCache = new Map<string, CursoCache>()
       for (const c of cursosExistentes) {
@@ -262,7 +174,7 @@ export abstract class ImportacaoMatriculaService {
         })
       }
 
-      // --- 5. Transação de dados ---
+      // --- 4. Transação de dados ---
       let successRows = 0
       let processedRows = 0
 
@@ -289,13 +201,6 @@ export abstract class ImportacaoMatriculaService {
             }
 
             processedRows++
-
-            // Atualiza contagem no relatório a cada 50 linhas
-            if (processedRows % 50 === 0) {
-              await ImportReportRepository.update(reportId as string, {
-                processedRows,
-              })
-            }
           } catch (error) {
             // Erro inesperado na linha → registra e continua
             processedRows++
@@ -324,34 +229,11 @@ export abstract class ImportacaoMatriculaService {
         }
       })
 
-      // --- 6. Persistir erros e finalizar relatório ---
+      // --- 5. Resultado ---
       const durationMs = Date.now() - startTime
-
-      await ImportReportRepository.addManyErrors(
-        erros.map((e) => ({
-          column: e.column,
-          error: e.error,
-          registration: e.registration,
-          reportId: reportId as string,
-          rowNumber: e.rowNumber,
-          studentName: e.studentName,
-          value: e.value,
-        })),
-      )
 
       // Quantos cursos foram criados durante esta importação
       const coursesCreated = cursoCache.size - cursosExistentes.length
-
-      // A transação foi concluída → status 'success' mesmo com erros de linha
-      await ImportReportRepository.update(reportId, {
-        durationMs,
-        failedRows: erros.length,
-        finishedAt: new Date(),
-        processedRows,
-        status: 'success',
-        successRows,
-        totalRows: rawData.length,
-      })
 
       return {
         coursesCreated,
@@ -366,7 +248,6 @@ export abstract class ImportacaoMatriculaService {
         })),
         filename,
         processedRows,
-        reportId,
         status: 'success',
         successRows,
         totalRows: rawData.length,
@@ -376,38 +257,6 @@ export abstract class ImportacaoMatriculaService {
       // se `transacaoIniciada === true`, o banco já voltou ao estado anterior.
       // Se `transacaoIniciada === false`, o erro ocorreu antes de qualquer
       // modificação no banco (nada a reverter).
-      if (reportId) {
-        const durationMs = Date.now() - startTime
-        const errorMessage =
-          truncarTexto(extrairMensagemErro(error), LIMITES_COLUNAS.reportError) ?? ''
-
-        // Persiste erros de linha mesmo em caso de falha fatal
-        await ImportReportRepository.addManyErrors(
-          erros.map((e) => ({
-            column: e.column,
-            error: e.error,
-            registration: e.registration,
-            reportId: reportId as string,
-            rowNumber: e.rowNumber,
-            studentName: e.studentName,
-            value: e.value,
-          })),
-        )
-
-        await ImportReportRepository.update(reportId, {
-          durationMs,
-          errorMessage,
-          failedRows: erros.length,
-          finishedAt: new Date(),
-          status: 'failed',
-        }).catch((updateError) => {
-          console.error('[Importacao] Erro ao atualizar relatório após falha:', updateError)
-        })
-      }
-
-      // Se a transação foi iniciada, o PostgreSQL já fez rollback automático.
-      // Encapsulamos o erro original com rollback para a API responder
-      // explicitamente.
       if (
         error instanceof AppError &&
         typeof error.details === 'object' &&
@@ -426,17 +275,9 @@ export abstract class ImportacaoMatriculaService {
         { rollback: transacaoIniciada },
       )
     } finally {
-      importacaoEmAndamento = false
-      clearProcessing()
+      finishProcessing()
       console.log(`[Importacao] Finalizada: ${filename} (${Date.now() - startTime}ms)`)
     }
-  }
-
-  /**
-   * Lista todos os relatórios de importação, ordenados do mais recente para o mais antigo.
-   */
-  static async listarRelatorios() {
-    return await ImportacaoMatriculaRepository.findReports()
   }
 
   // -----------------------------------------------------------------------

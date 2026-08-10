@@ -10,8 +10,6 @@ import {
   ImportacaoArquivoMuitoGrandeError,
   ImportacaoColunasInvalidasError,
   ImportacaoConcorrenteError,
-  ImportacaoReportError,
-  ImportacaoReportNotFoundError,
 } from '../errors'
 
 describe('ImportacaoArquivoCorrompidoError', () => {
@@ -154,53 +152,5 @@ describe('ImportacaoConcorrenteError', () => {
     expect(new ImportacaoConcorrenteError().message).toBe(
       'Já existe uma importação em andamento. Aguarde a conclusão.',
     )
-  })
-})
-
-describe('ImportacaoReportError', () => {
-  it('deve ser instância de AppError', () => {
-    expect(new ImportacaoReportError()).toBeInstanceOf(AppError)
-  })
-
-  it('deve ter code INTERNAL_ERROR', () => {
-    expect(new ImportacaoReportError().code).toBe(ErrorCode.INTERNAL_ERROR)
-  })
-
-  it('deve ter status 500', () => {
-    expect(new ImportacaoReportError().statusCode).toBe(HttpStatusCode.INTERNAL_SERVER_ERROR)
-  })
-
-  it('deve ter mensagem padrão', () => {
-    expect(new ImportacaoReportError().message).toBe('Erro ao criar relatório de importação')
-  })
-
-  it('deve aceitar mensagem personalizada', () => {
-    const error = new ImportacaoReportError('Falha ao persistir')
-    expect(error.message).toBe('Falha ao persistir')
-  })
-})
-
-describe('ImportacaoReportNotFoundError', () => {
-  it('deve ser instância de AppError', () => {
-    expect(new ImportacaoReportNotFoundError()).toBeInstanceOf(AppError)
-  })
-
-  it('deve ter code IMPORTACAO_REPORT_NOT_FOUND', () => {
-    expect(new ImportacaoReportNotFoundError().code).toBe(ErrorCode.IMPORTACAO_REPORT_NOT_FOUND)
-  })
-
-  it('deve ter status 404', () => {
-    expect(new ImportacaoReportNotFoundError().statusCode).toBe(HttpStatusCode.NOT_FOUND)
-  })
-
-  it('deve ter mensagem padrão', () => {
-    expect(new ImportacaoReportNotFoundError().message).toBe(
-      'Relatório de importação não encontrado',
-    )
-  })
-
-  it('deve aceitar mensagem personalizada', () => {
-    const error = new ImportacaoReportNotFoundError('Relatório não existe')
-    expect(error.message).toBe('Relatório não existe')
   })
 })

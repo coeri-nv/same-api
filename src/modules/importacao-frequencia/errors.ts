@@ -67,21 +67,3 @@ export class ImportacaoConcorrenteError extends AppError {
     Object.setPrototypeOf(this, ImportacaoConcorrenteError.prototype)
   }
 }
-
-export class ImportacaoReportError extends AppError {
-  constructor(message = 'Erro ao criar relatório de importação') {
-    super(ErrorCode.INTERNAL_ERROR, message, HttpStatusCode.INTERNAL_SERVER_ERROR, {
-      rollback: false,
-    })
-    Object.setPrototypeOf(this, ImportacaoReportError.prototype)
-  }
-}
-
-export class ImportacaoReportNotFoundError extends AppError {
-  constructor(message = 'Relatório de importação não encontrado') {
-    super(ErrorCode.IMPORTACAO_REPORT_NOT_FOUND, message, HttpStatusCode.NOT_FOUND, {
-      rollback: false,
-    })
-    Object.setPrototypeOf(this, ImportacaoReportNotFoundError.prototype)
-  }
-}

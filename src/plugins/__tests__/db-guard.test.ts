@@ -1,4 +1,4 @@
-import { describe, expect, it, mock } from 'bun:test'
+import { afterEach, describe, expect, it, mock } from 'bun:test'
 import { Elysia } from 'elysia'
 
 const mockExecute = mock<(query: string) => Promise<unknown>>()
@@ -9,6 +9,8 @@ mock.module('@/database/client', () => ({
     execute: mockExecute,
   },
 }))
+
+import { finishProcessing, tryStartProcessing } from '@/modules/health/processing'
 
 import { createDbGuard } from '../db-guard'
 import { setupErrorHandler } from '../error-handler'
@@ -23,6 +25,10 @@ function createApp() {
     .get('/success', () => ({ data: 'ok', success: true }))
     .get('/api/data', () => ({ data: 'test' }))
 }
+
+afterEach(() => {
+  finishProcessing()
+})
 
 async function handle(path: string): Promise<{ body: Record<string, unknown>; status: number }> {
   const app = createApp()
@@ -106,5 +112,73 @@ describe('createDbGuard - rotas públicas após cache unhealthy', () => {
 
     expect(status).toBe(200)
     expect(body).toEqual({ status: 'healthy' })
+  })
+})
+
+describe('createDbGuard - servidor em processamento', () => {
+  it('deve retornar 503 IMPORTACAO_CONCORRENTE para rotas não públicas', async () => {
+    tryStartProcessing('importação de matrículas')
+
+    const { body, status } = await handle('/api/data')
+
+    expect(status).toBe(503)
+    expect(body).toEqual({
+      error: {
+        code: 'IMPORTACAO_CONCORRENTE',
+        details: null,
+        message: 'Servidor em processamento de dados. Tente novamente em instantes.',
+        statusCode: 503,
+      },
+      success: false,
+    })
+  })
+
+  it('deve bloquear também /success durante processamento', async () => {
+    tryStartProcessing('importação de frequências')
+
+    const { body, status } = await handle('/success')
+
+    expect(status).toBe(503)
+    expect(body).toMatchObject({
+      error: {
+        code: 'IMPORTACAO_CONCORRENTE',
+        statusCode: 503,
+      },
+      success: false,
+    })
+  })
+
+  it('deve continuar permitindo /health durante processamento', async () => {
+    tryStartProcessing('importação de matrículas')
+
+    const { body, status } = await handle('/health')
+
+    expect(status).toBe(200)
+    expect(body).toEqual({ status: 'healthy' })
+  })
+
+  it('deve continuar permitindo /docs durante processamento', async () => {
+    tryStartProcessing('importação de matrículas')
+
+    const { body, status } = await handle('/docs')
+
+    expect(status).toBe(200)
+    expect(body).toEqual({ docs: true })
+  })
+
+  it('deve liberar as rotas após finishProcessing', async () => {
+    tryStartProcessing('importação de matrículas')
+    finishProcessing()
+
+    // Com o lock liberado, o bloqueio de processamento deixa de se aplicar.
+    // (O DB pode estar com cache unhealthy dos testes anteriores — o que
+    // importa aqui é que o erro NÃO é mais IMPORTACAO_CONCORRENTE.)
+    const { body } = await handle('/api/data')
+
+    expect(body).not.toEqual(
+      expect.objectContaining({
+        error: expect.objectContaining({ code: 'IMPORTACAO_CONCORRENTE' }),
+      }),
+    )
   })
 })

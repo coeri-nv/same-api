@@ -1,37 +1,3 @@
-import type { InferInsertModel } from 'drizzle-orm'
-
-import type {
-  importReportError as importReportErrorTable,
-  importReport as importReportTable,
-} from '@/database/schema'
-
-// ---------------------------------------------------------------------------
-// Import Report
-// ---------------------------------------------------------------------------
-
-export type CreateImportReportDTO = Pick<ImportReportInsertEntity, 'filename'>
-export type CreateImportReportErrorDTO = Pick<
-  ImportReportErrorInsertEntity,
-  'column' | 'error' | 'registration' | 'reportId' | 'rowNumber' | 'studentName' | 'value'
->
-
-export type ImportReportErrorInsertEntity = InferInsertModel<typeof importReportErrorTable>
-export type ImportReportInsertEntity = InferInsertModel<typeof importReportTable>
-
-export type UpdateImportReportDTO = Partial<
-  Pick<
-    ImportReportInsertEntity,
-    | 'durationMs'
-    | 'errorMessage'
-    | 'failedRows'
-    | 'finishedAt'
-    | 'processedRows'
-    | 'status'
-    | 'successRows'
-    | 'totalRows'
-  >
->
-
 // ---------------------------------------------------------------------------
 // XLSX row shape
 // ---------------------------------------------------------------------------

@@ -13,87 +13,6 @@ import {
 } from 'drizzle-orm/pg-core'
 import { v7 as uuidv7 } from 'uuid'
 
-// ---------------------------------------------------------------------------
-// Import Reports
-// ---------------------------------------------------------------------------
-
-export const importReport = pgTable('import_report', {
-  createdAt: timestamp('created_at', {
-    mode: 'date',
-    withTimezone: true,
-  })
-    .defaultNow()
-    .notNull(),
-
-  durationMs: integer('duration_ms'),
-
-  errorMessage: varchar('error_message', { length: 1000 }),
-
-  failedRows: integer('failed_rows').default(0).notNull(),
-
-  filename: varchar('filename', { length: 255 }).notNull(),
-
-  finishedAt: timestamp('finished_at', {
-    mode: 'date',
-    withTimezone: true,
-  }),
-
-  id: uuid('id')
-    .$defaultFn(() => uuidv7())
-    .primaryKey(),
-
-  processedRows: integer('processed_rows').default(0).notNull(),
-
-  startedAt: timestamp('started_at', {
-    mode: 'date',
-    withTimezone: true,
-  })
-    .defaultNow()
-    .notNull(),
-
-  status: varchar('status', { length: 20 }).notNull().default('processing'),
-
-  successRows: integer('success_rows').default(0).notNull(),
-
-  totalRows: integer('total_rows').default(0).notNull(),
-
-  updatedAt: timestamp('updated_at', {
-    mode: 'date',
-    withTimezone: true,
-  })
-    .defaultNow()
-    .notNull(),
-})
-
-export const importReportError = pgTable('import_report_error', {
-  column: varchar('column', { length: 100 }),
-
-  createdAt: timestamp('created_at', {
-    mode: 'date',
-    withTimezone: true,
-  })
-    .defaultNow()
-    .notNull(),
-
-  error: varchar('error', { length: 1000 }).notNull(),
-
-  id: uuid('id')
-    .$defaultFn(() => uuidv7())
-    .primaryKey(),
-
-  registration: varchar('registration', { length: 30 }),
-
-  reportId: uuid('report_id')
-    .notNull()
-    .references(() => importReport.id, { onDelete: 'cascade' }),
-
-  rowNumber: integer('row_number').notNull(),
-
-  studentName: varchar('student_name', { length: 255 }),
-
-  value: varchar('value', { length: 500 }),
-})
-
 export const estudante = pgTable('estudante', {
   celular: varchar('celular', { length: 20 }),
 
@@ -365,17 +284,6 @@ export const frequenciaRelations = relations(frequencia, ({ one }) => ({
   }),
 }))
 
-export const importReportRelations = relations(importReport, ({ many }) => ({
-  errors: many(importReportError),
-}))
-
-export const importReportErrorRelations = relations(importReportError, ({ one }) => ({
-  report: one(importReport, {
-    fields: [importReportError.reportId],
-    references: [importReport.id],
-  }),
-}))
-
 export const table = {
   calendario,
   curso,
@@ -384,10 +292,6 @@ export const table = {
   estudanteRelations,
   frequencia,
   frequenciaRelations,
-  importReport,
-  importReportError,
-  importReportErrorRelations,
-  importReportRelations,
   matricula,
   matriculaRelations,
 } as const

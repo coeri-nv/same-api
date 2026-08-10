@@ -1,59 +1,3 @@
-import type { InferInsertModel, InferSelectModel } from 'drizzle-orm'
-
-import type {
-  importReportError as importReportErrorTable,
-  importReport as importReportTable,
-} from '@/database/schema'
-
-// ---------------------------------------------------------------------------
-// Import Report
-// ---------------------------------------------------------------------------
-
-export type CreateImportReportDTO = Pick<ImportReportInsertEntity, 'filename'>
-export type CreateImportReportErrorDTO = Pick<
-  ImportReportErrorInsertEntity,
-  'column' | 'error' | 'registration' | 'reportId' | 'rowNumber' | 'studentName' | 'value'
->
-
-export type ImportReportErrorInsertEntity = InferInsertModel<typeof importReportErrorTable>
-
-export type ImportReportErrorPublicEntity = InferSelectModel<typeof importReportErrorTable>
-
-export type ImportReportErrorResponseDTO = Omit<ImportReportErrorPublicEntity, 'createdAt'> & {
-  createdAt: string
-}
-
-// ---------------------------------------------------------------------------
-// Import Report Error
-// ---------------------------------------------------------------------------
-
-export type ImportReportInsertEntity = InferInsertModel<typeof importReportTable>
-export type ImportReportPublicEntity = InferSelectModel<typeof importReportTable>
-
-export type ImportReportResponseDTO = Omit<
-  ImportReportPublicEntity,
-  'createdAt' | 'finishedAt' | 'startedAt' | 'updatedAt'
-> & {
-  createdAt: string
-  finishedAt: null | string
-  startedAt: string
-  updatedAt: string
-}
-
-export type UpdateImportReportDTO = Partial<
-  Pick<
-    ImportReportInsertEntity,
-    | 'durationMs'
-    | 'errorMessage'
-    | 'failedRows'
-    | 'finishedAt'
-    | 'processedRows'
-    | 'status'
-    | 'successRows'
-    | 'totalRows'
-  >
->
-
 // ---------------------------------------------------------------------------
 // XLSX row shape
 // ---------------------------------------------------------------------------
@@ -104,5 +48,3 @@ export const COLUNAS_OBRIGATORIAS = [
   'tcc',
   'ultima_modificacao_status',
 ] as const
-
-export type StatusImportacao = 'failed' | 'processing' | 'success'

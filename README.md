@@ -31,8 +31,8 @@
 | **📝 Matrículas**             | Vínculo estudante-curso com acompanhamento de progresso acadêmico      | `GET/POST /matriculas` `GET/PUT/DELETE /matriculas/:id`                                      |
 | **📊 Frequências**            | Registro de faltas por estudante, UC e período                         | `GET/POST /frequencias` `GET/PUT/DELETE /frequencias/:id`                                    |
 | **📅 Calendário**             | Períodos letivos com data de início/fim por semestre                   | `GET/POST /calendarios` `GET/PUT/DELETE /calendarios/:id`                                    |
-| **📥 Importação Matrículas**  | Importação em lote de matrículas via arquivo `.xlsx`                   | `POST /importacoes/matriculas` `GET /importacoes/matriculas/:id` `GET .../errors`            |
-| **📥 Importação Frequências** | Importação em lote de frequências via arquivo `.xlsx`                  | `POST /importacoes/frequencias` `GET /importacoes/frequencias/:id` `GET .../errors`          |
+| **📥 Importação Matrículas**  | Importação em lote de matrículas via arquivo `.xlsx`                   | `POST /importacoes/matriculas`                                                               |
+| **📥 Importação Frequências** | Importação em lote de frequências via arquivo `.xlsx`                  | `POST /importacoes/frequencias`                                                              |
 | **🔧 Manutenção**             | Utilitários de limpeza: deletar cursos/calendários/estudantes em massa | `DELETE /manutencao/cursos` `DELETE /manutencao/calendarios` `DELETE /manutencao/estudantes` |
 | **🏥 Health Check**           | Monitoramento de saúde da API, banco e processamento                   | `GET /health`                                                                                |
 | **📖 Documentação**           | Scalar UI interativa gerada automaticamente                            | `GET /docs`                                                                                  |
@@ -83,6 +83,7 @@ same-api/
 │   │   ├── matricula/      #   📝 CRUD de matrículas
 │   │   └── ...
 │   ├── plugins/            # Plugins Elysia (rate-limit, DB guard, error handler)
+│   ├── test-utils/         # Helpers compartilhados de teste (silêncio de console)
 │   ├── validation/         # Schemas Drizzle-TypeBox, sanitize, validadores
 │   └── utils/              # Utilitários (batch-insert, check-package-manager)
 ├── scripts/                # Scripts auxiliares
@@ -110,9 +111,11 @@ modules/estudante/
 ├── repository.ts     # Acesso a dados (Drizzle)
 ├── service.ts        # Lógica de negócio
 └── __tests__/        # Testes unitários
-    ├── service.test.ts
+    ├── catch.test.ts        # Exceções capturadas (com silêncio de console)
+    ├── errors.test.ts
     ├── mappers.test.ts
-    └── errors.test.ts
+    ├── service.test.ts
+    └── service-di.test.ts   # Injeção de dependência com mocks
 ```
 
 ---
@@ -171,21 +174,15 @@ modules/estudante/
 
 ### 📥 Importação de Matrículas
 
-| Método | Rota                                 | Descrição                              |
-| :----- | :----------------------------------- | :------------------------------------- |
-| `POST` | `/importacoes/matriculas`            | Importa matrículas via arquivo `.xlsx` |
-| `GET`  | `/importacoes/matriculas`            | Lista relatórios de importação         |
-| `GET`  | `/importacoes/matriculas/:id`        | Busca relatório por ID com erros       |
-| `GET`  | `/importacoes/matriculas/:id/errors` | Lista erros de um relatório            |
+| Método | Rota                      | Descrição                              |
+| :----- | :------------------------ | :------------------------------------- |
+| `POST` | `/importacoes/matriculas` | Importa matrículas via arquivo `.xlsx` |
 
 ### 📥 Importação de Frequências
 
-| Método | Rota                                  | Descrição                               |
-| :----- | :------------------------------------ | :-------------------------------------- |
-| `POST` | `/importacoes/frequencias`            | Importa frequências via arquivo `.xlsx` |
-| `GET`  | `/importacoes/frequencias`            | Lista relatórios de importação          |
-| `GET`  | `/importacoes/frequencias/:id`        | Busca relatório por ID com erros        |
-| `GET`  | `/importacoes/frequencias/:id/errors` | Lista erros de um relatório             |
+| Método | Rota                       | Descrição                               |
+| :----- | :------------------------- | :-------------------------------------- |
+| `POST` | `/importacoes/frequencias` | Importa frequências via arquivo `.xlsx` |
 
 ### 🔧 Manutenção
 
@@ -230,7 +227,7 @@ A API retorna respostas padronizadas para todos os erros:
 | Categoria         | Códigos                                                                                                                                                                  | Status HTTP |
 | :---------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------- |
 | ✅ Validação      | `VALIDATION_ERROR`, `IMPORTACAO_ARQUIVO_INVALIDO`, `IMPORTACAO_COLUNAS_INVALIDAS`                                                                                        | `400`       |
-| 🔍 Não encontrado | `*_NOT_FOUND`, `NOT_FOUND`, `IMPORTACAO_REPORT_NOT_FOUND`                                                                                                                | `404`       |
+| 🔍 Não encontrado | `*_NOT_FOUND`, `NOT_FOUND`                                                                                                                                               | `404`       |
 | ⚔️ Conflito       | `EMAIL_ALREADY_EXISTS`, `SEMESTRE_ALREADY_EXISTS`, `MATRICULA_CODIGO_CONFLICT`, `CURSO_NOME_MATRIZ_CONFLICT`, `CURSO_HAS_MATRICULAS`, `FREQUENCIA_MATRICULA_UC_CONFLICT` | `409`       |
 | 📦 Arquivo grande | `IMPORTACAO_ARQUIVO_MUITO_GRANDE`                                                                                                                                        | `413`       |
 | 🚦 Limite         | `RATE_LIMIT_EXCEEDED`                                                                                                                                                    | `429`       |
@@ -388,7 +385,7 @@ where pm2
 
 Deve retornar algo como:
 
-```
+```plaintext
 C:\Users\SEU_USUARIO\AppData\Roaming\npm\pm2
 C:\Users\SEU_USUARIO\AppData\Roaming\npm\pm2.cmd
 ```
@@ -419,7 +416,7 @@ Isso gera o arquivo `dump.pm2` em `%USERPROFILE%\.pm2\dump.pm2` com a lista de p
 
 Pressione `Win + R`, digite `shell:startup` e pressione Enter. A pasta será algo como:
 
-```
+```plaintext
 C:\Users\SEU_USUARIO\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup
 ```
 
@@ -665,7 +662,6 @@ erDiagram
     MATRICULA ||--o{ FREQUENCIA : registra
     ESTUDANTE ||--o{ FREQUENCIA : tem
     CURSO ||--o{ FREQUENCIA : contem
-    IMPORT_REPORT ||--o{ IMPORT_REPORT_ERROR : contem
 
     ESTUDANTE {
         uuid id PK
@@ -733,34 +729,6 @@ erDiagram
         timestamp created_at
         timestamp updated_at
     }
-
-    IMPORT_REPORT {
-        uuid id PK
-        varchar filename
-        varchar status "processing | success | failed"
-        integer total_rows
-        integer processed_rows
-        integer success_rows
-        integer failed_rows
-        integer duration_ms
-        varchar error_message
-        timestamp started_at
-        timestamp finished_at
-        timestamp created_at
-        timestamp updated_at
-    }
-
-    IMPORT_REPORT_ERROR {
-        uuid id PK
-        uuid report_id FK
-        integer row_number
-        varchar student_name
-        varchar registration
-        varchar column
-        varchar value
-        varchar error
-        timestamp created_at
-    }
 ```
 
 ### 🔑 Índices Únicos
@@ -793,7 +761,7 @@ flowchart LR
     subgraph FREQUENCIA["Importação de Frequências"]
         E["📊 gerar:frequencias<br>Gera XLSX de frequências"]
         F["📥 POST /importacoes/frequencias<br>Processa o arquivo"]
-        G["🗑️ Deleta frequências anteriores<br>🔍 Busca estudante existente<br>🔍 Busca matrícula existente<br>🆕 Cria frequências"]
+        G["🗑️ Deleta frequências anteriores<br>🔍 Busca matrícula pelo código<br>🆕 Cria frequências"]
     end
 
     A -->|cria cursos e estudantes| B
@@ -806,16 +774,17 @@ flowchart LR
 
 ### 🔗 Dependência entre os módulos
 
-| Módulo             | Precisa existir no banco             | Cria no banco                   |
-| :----------------- | :----------------------------------- | :------------------------------ |
-| Importação         | Cursos + Estudantes + Matrículas     | Cursos, Estudantes e Matrículas |
-| de Matrículas      | (cria tudo do zero)                  | (apaga e recria tudo)           |
-| **Importação**     | **Estudantes + Cursos + Matrículas** | **Frequências** (adiciona)      |
-| **de Frequências** | (não cria, só referencia existentes) | (apaga frequências anteriores)  |
+| Módulo             | Precisa existir no banco            | Cria no banco                   |
+| :----------------- | :---------------------------------- | :------------------------------ |
+| Importação         | Cursos + Estudantes + Matrículas    | Cursos, Estudantes e Matrículas |
+| de Matrículas      | (cria tudo do zero)                 | (apaga e recria tudo)           |
+| **Importação**     | **Matrículas existentes** (o código | **Frequências** (adiciona)      |
+| **de Frequências** | fornece estudante + curso)          | (apaga frequências anteriores)  |
 
 > ⚠️ **A importação de frequências NÃO cria estudantes, cursos ou matrículas.**
-> Ela apenas **busca referências existentes** no banco. Se um estudante não existir,
-> a linha é registrada como erro e a importação continua.
+> Ela resolve a **matrícula pelo código** — o código é a fonte da verdade do
+> vínculo estudante + curso. Se a matrícula não existir, a linha é registrada
+> como erro e a importação continua.
 
 ### 🧪 Fluxo de teste completo
 
@@ -839,16 +808,24 @@ bun run gerar:frequencias -- 500
 1. 🔥 Apaga **todos** os registros de frequências, matrículas e estudantes
 2. ✅ Preserva cursos e calendários (não são apagados)
 3. ➕ Cria novos estudantes e matrículas a partir do XLSX
-4. 📋 Gera relatório com erros de linha (se houver)
+4. 📋 Resposta da importação inclui resumo (contagens) e erros de linha (se houver)
 
 **Importação de frequências:**
 
 1. 🔥 Apaga **todas** as frequências anteriores (substituição completa)
-2. 🔍 Para cada linha, tenta encontrar: **estudante** (por nome ou email) → **curso** (por nome) → **matrícula** (por código ou par estudante+curso)
-3. ❌ Se alguma referência não for encontrada → erro de linha (importação continua)
+2. 🔍 Para cada linha, resolve a **matrícula pelo código** — o código é a fonte da verdade do vínculo estudante + curso (os nomes do arquivo não são consultados)
+3. ❌ Se a matrícula não for encontrada pelo código → erro de linha (importação continua)
 4. ❌ Se a combinação matrícula+UC já existir → erro de duplicata (importação continua)
 5. ✅ Se todas as referências forem válidas → cria o registro de frequência
-6. 📋 Gera relatório com contagem de sucessos e erros
+6. 📋 Resposta da importação inclui resumo (contagens) e erros de linha (se houver)
+
+### 🔒 Concorrência entre importações
+
+As importações de **matrículas** e de **frequências** compartilham um **lock global** — apenas **uma importação por vez** em todo o sistema, independentemente do módulo.
+
+- Enquanto uma importação estiver em andamento, uma nova requisição de qualquer um dos dois módulos recebe `503 IMPORTACAO_CONCORRENTE`
+- Durante o processamento, as rotas de CRUD também respondem `503` (db-guard); `/health` e `/docs` permanecem liberados
+- O lock é **em memória (por processo)** — o PM2 roda com instância única, então vale como garantia global; para múltiplas instâncias seria necessário um lock distribuído (ex.: advisory lock do PostgreSQL)
 
 ---
 
@@ -867,11 +844,11 @@ bun run gerar:frequencias -- 500
 | `IMPORTACAO_CONCORRENTE` — Já existe importação em andamento                | Duas requisições simultâneas             | Aguardar a importação atual terminar                          |
 | `IMPORTACAO_ARQUIVO_CORROMPIDO` — Erro ao ler/parsear                       | XLSX corrompido ou formato inválido      | Regenerar o arquivo no Excel/Google Sheets                    |
 
-### 📋 Erros de linha (não abortam — são registrados no relatório)
+### 📋 Erros de linha (não abortam — retornados na resposta da importação)
 
 #### Na importação de **matrículas**
 
-| Mensagem no relatório                          | Causa provável                      | Solução                                                 |
+| Mensagem na resposta                           | Causa provável                      | Solução                                                 |
 | :--------------------------------------------- | :---------------------------------- | :------------------------------------------------------ |
 | "Nome do estudante é obrigatório"              | Célula `nome_estudante` vazia       | Preencher o nome do estudante                           |
 | "Email institucional inválido"                 | Email sem `@` ou vazio              | Corrigir o email na planilha                            |
@@ -884,73 +861,47 @@ bun run gerar:frequencias -- 500
 
 #### Na importação de **frequências**
 
-| Mensagem no relatório                                      | Causa provável                    | Solução                                                         |
-| :--------------------------------------------------------- | :-------------------------------- | :-------------------------------------------------------------- |
-| "Unidade curricular é obrigatória"                         | Célula `unidade_curricular` vazia | Preencher a disciplina                                          |
-| "Professor é obrigatório"                                  | Célula `professor` vazia          | Preencher o nome do professor                                   |
-| "Faltas deve ser um número inteiro não negativo"           | Faltas negativas ou texto         | Usar número inteiro ≥ 0                                         |
-| "Aulas do período deve ser > 0"                            | Aulas = 0, vazio ou texto         | Preencher total de aulas do período                             |
-| "Percentual de faltas no período deve estar entre 0 e 100" | Valor < 0% ou > 100%              | Corrigir o percentual                                           |
-| "Percentual de faltas total deve estar entre 0 e 100"      | Valor < 0% ou > 100%              | Corrigir o percentual                                           |
-| "Email institucional inválido"                             | Email sem `@`                     | Corrigir o email                                                |
-| "Estudante não encontrado: \"NOME\""                       | Nome não existe no banco          | **Importar matrículas primeiro** ou usar nome exato do cadastro |
-| "Curso não encontrado: \"CURSO\""                          | Curso não existe no banco         | Verificar nome do curso (case-insensitive)                      |
-| "Matrícula não encontrada: \"CODIGO\""                     | Código de matrícula não existe    | Verificar se a matrícula foi importada antes                    |
-| "Frequência já cadastrada para matrícula + UC"             | Duplicata de mat+UC               | A linha será ignorada (importação continua)                     |
+| Mensagem na resposta                                       | Causa provável                    | Solução                                      |
+| :--------------------------------------------------------- | :-------------------------------- | :------------------------------------------- |
+| "Unidade curricular é obrigatória"                         | Célula `unidade_curricular` vazia | Preencher a disciplina                       |
+| "Professor é obrigatório"                                  | Célula `professor` vazia          | Preencher o nome do professor                |
+| "Faltas deve ser um número inteiro não negativo"           | Faltas negativas ou texto         | Usar número inteiro ≥ 0                      |
+| "Aulas do período deve ser > 0"                            | Aulas = 0, vazio ou texto         | Preencher total de aulas do período          |
+| "Percentual de faltas no período deve estar entre 0 e 100" | Valor < 0% ou > 100%              | Corrigir o percentual                        |
+| "Percentual de faltas total deve estar entre 0 e 100"      | Valor < 0% ou > 100%              | Corrigir o percentual                        |
+| "Email institucional inválido"                             | Email sem `@`                     | Corrigir o email                             |
+| "Código de matrícula é obrigatório"                        | Célula `matricula` vazia          | Preencher o código de matrícula              |
+| "Matrícula não encontrada: \"CODIGO\""                     | Código de matrícula não existe    | Verificar se a matrícula foi importada antes |
+| "Frequência já cadastrada para matrícula + UC"             | Duplicata de mat+UC               | A linha será ignorada (importação continua)  |
 
-### 💥 Erro de banco (raro)
+### 🧪 Como interpretar a resposta da importação
 
-```
-bind message has N parameter formats but 0 parameters (08P01)
-```
-
-| Causa                                                            | Solução                                                                                                                             |
-| :--------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------- |
-| Muitos erros sendo inseridos de uma vez no `import_report_error` | Já corrigido — o sistema divide automaticamente em lotes de 50 registros. Se ocorrer novamente, reduzir o número de linhas do XLSX. |
-
-### 🧪 Como interpretar o relatório de importação
-
-Após a importação, o endpoint `GET /importacoes/matriculas` ou `GET /importacoes/frequencias` retorna:
+A resposta do `POST /importacoes/matriculas` ou `POST /importacoes/frequencias` inclui o resumo e os erros de linha:
 
 ```json
 {
   "success": true,
-  "data": [
-    {
-      "id": "uuid-do-relatorio",
-      "filename": "matriculas.xlsx",
-      "status": "success",
-      "totalRows": 1000,
-      "processedRows": 1000,
-      "successRows": 950,
-      "failedRows": 50,
-      "durationMs": 12345
-    }
-  ]
+  "message": "Importação de matrículas concluída.",
+  "data": {
+    "filename": "matriculas.xlsx",
+    "status": "success",
+    "totalRows": 1000,
+    "processedRows": 1000,
+    "successRows": 950,
+    "durationMs": 12345,
+    "errors": [
+      {
+        "rowNumber": 15,
+        "studentName": "ANA CLARA SANTOS",
+        "error": "Email institucional inválido: \"email-sem-arroba\"",
+        "registration": "2026.1.0015"
+      }
+    ]
+  }
 }
 ```
 
-Para ver os erros:
-
-```
-GET /importacoes/matriculas/:id/errors
-GET /importacoes/frequencias/:id/errors
-```
-
-Retorna cada linha que falhou com o motivo:
-
-```json
-{
-  "data": [
-    {
-      "rowNumber": 15,
-      "studentName": "ANA CLARA SANTOS",
-      "error": "Email institucional inválido: \"email-sem-arroba\"",
-      "registration": "2026.1.0015"
-    }
-  ]
-}
-```
+> 💡 As importações usam a estratégia de **substituição completa** — os dados antigos são apagados e recriados. Por isso, nenhum histórico é persistido: o resultado (contagens e erros de linha) é retornado apenas na resposta da requisição.
 
 ---
 
@@ -967,7 +918,7 @@ A API implementa rate limiting por IP, método HTTP e rota:
 | `GET`        | `/matricula*`        | 100 req   | 1 minuto |
 | `GET`        | Demais rotas         | 100 req   | 1 minuto |
 | `POST`       | Criação de registros | 20–30 req | 1 minuto |
-| `POST`       | `/importacoes/*`     | (default) | 1 minuto |
+| `POST`       | `/importacoes/*`     | 100 req   | 1 minuto |
 | `PUT/DELETE` | Atualização/exclusão | 20 req    | 1 minuto |
 | `DELETE`     | `/manutencao*`       | 5 req     | 1 minuto |
 
@@ -1017,7 +968,7 @@ src/modules/{modulo}/__tests__/
 └── catch.test.ts        # Testes de exceções capturadas
 ```
 
-**Módulos com testes:** `calendario`, `curso`, `estudante`, `frequencia`, `importacao-frequencia`, `importacao-matricula`, `manutencao`, `matricula` + plugins e validação.
+**Módulos com testes:** `calendario`, `curso`, `estudante`, `frequencia`, `health`, `importacao-frequencia`, `importacao-matricula`, `manutencao`, `matricula` + `constants`, `plugins`, `utils`, `validation` e `env` (raiz).
 
 ---
 

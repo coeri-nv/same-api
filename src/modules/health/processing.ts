@@ -16,8 +16,18 @@ let state: ProcessingInfo = {
   startedAt: null,
 }
 
-/** Finaliza o estado de processamento. */
-export function clearProcessing(): void {
+// Lock global exclusivo de operações pesadas (importações, seed, etc.).
+// Garante que apenas UMA operação rode por vez, inclusive entre módulos
+// diferentes — ex.: importação de matrículas e de frequências não podem
+// rodar simultaneamente, pois ambas substituem dados completos.
+let lockAdquirido = false
+
+/**
+ * Libera o lock global e finaliza o estado de processamento.
+ * Deve ser chamado em `finally` por quem adquiriu o lock.
+ */
+export function finishProcessing(): void {
+  lockAdquirido = false
   state = {
     description: null,
     isProcessing: false,
@@ -36,14 +46,21 @@ export function isProcessing(): boolean {
 }
 
 /**
- * Marca o servidor como em processamento de dados pesados
- * (ex.: seed, migrações, reprocessamento em lote).
- * Enquanto ativo, a rota /health responderá com 503.
+ * Tenta adquirir o lock global e marcar o servidor como em processamento de
+ * dados pesados de forma atômica.
+ *
+ * Retorna `false` se já existir outra operação em andamento — o chamador deve
+ * abortar (ex.: lançar ImportacaoConcorrenteError). Enquanto ativo, a rota
+ * /health responde com 503 e o db-guard bloqueia as demais rotas.
  */
-export function setProcessing(description: string): void {
+export function tryStartProcessing(description: string): boolean {
+  if (lockAdquirido) return false
+
+  lockAdquirido = true
   state = {
     description,
     isProcessing: true,
     startedAt: new Date(),
   }
+  return true
 }

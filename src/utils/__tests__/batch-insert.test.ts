@@ -15,17 +15,13 @@ mock.module('@/database/client', () => ({
 
         return {
           returning: () => Promise.resolve(returningResults.shift() ?? []),
-          // Torna o builder "awaitable" (sem .returning()), como o batchInsert faz
-          then: (resolve: (value: undefined) => void) => {
-            resolve(undefined)
-          },
         }
       },
     }),
   },
 }))
 
-const { BATCH_SIZE, batchInsert, batchInsertWithReturning } = await import('../batch-insert')
+const { BATCH_SIZE, batchInsertWithReturning } = await import('../batch-insert')
 
 beforeEach(() => {
   insertChunks.length = 0
@@ -50,43 +46,11 @@ function gerarResultados(quantidade: number): { id: number }[] {
 // Tests
 // ---------------------------------------------------------------------------
 
-describe('batchInsert', () => {
+describe('batchInsertWithReturning', () => {
   it('deve expor BATCH_SIZE = 50', () => {
     expect(BATCH_SIZE).toBe(50)
   })
 
-  it('deve retornar imediatamente sem inserir quando os dados estão vazios', async () => {
-    await batchInsert(TABLE, [])
-
-    expect(insertChunks).toHaveLength(0)
-  })
-
-  it('deve inserir todos os registros em um único lote quando ≤ BATCH_SIZE', async () => {
-    const registros = gerarRegistros(3)
-
-    await batchInsert(TABLE, registros)
-
-    expect(insertChunks).toHaveLength(1)
-    expect(insertChunks[0]).toEqual(registros)
-  })
-
-  it('deve dividir os registros em lotes de no máximo BATCH_SIZE', async () => {
-    const registros = gerarRegistros(120)
-
-    await batchInsert(TABLE, registros)
-
-    expect(insertChunks).toHaveLength(3)
-    expect(insertChunks[0]).toHaveLength(50)
-    expect(insertChunks[1]).toHaveLength(50)
-    expect(insertChunks[2]).toHaveLength(20)
-
-    // Dados preservados na ordem original
-    expect(insertChunks[0][0]).toEqual(registros[0])
-    expect(insertChunks[2][19]).toEqual(registros[119])
-  })
-})
-
-describe('batchInsertWithReturning', () => {
   it('deve retornar [] sem inserir quando os dados estão vazios', async () => {
     const resultado = await batchInsertWithReturning(TABLE, [])
 

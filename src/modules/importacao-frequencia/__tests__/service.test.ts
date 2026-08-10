@@ -1,14 +1,11 @@
 import type { WorkBook } from 'xlsx'
 
-import { afterAll, beforeAll, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { beforeEach, describe, expect, it, mock } from 'bun:test'
 
-import {
-  frequencia as frequenciaTable,
-  importReportError as importReportErrorTable,
-  importReport as importReportTable,
-} from '@/database/schema'
+import { frequencia as frequenciaTable } from '@/database/schema'
 import { AppError } from '@/errors/AppError'
 import { ErrorCode } from '@/errors/error-codes'
+import { silenciarConsole } from '@/test-utils/silence-console'
 
 import type { XLSXRow } from '../dtos'
 
@@ -17,21 +14,9 @@ import {
   ImportacaoArquivoInvalidoError,
   ImportacaoColunasInvalidasError,
   ImportacaoConcorrenteError,
-  ImportacaoReportError,
 } from '../errors'
 
-const originalLog = console.log
-const originalError = console.error
-
-beforeAll(() => {
-  console.log = () => {}
-  console.error = () => {}
-})
-
-afterAll(() => {
-  console.log = originalLog
-  console.error = originalError
-})
+silenciarConsole('error', 'log')
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -59,11 +44,7 @@ const mockFindMatriculaByCodigo = mock<(codigo: string) => Promise<MatriculaEnco
 
 mock.module('@/modules/importacao-frequencia/repository', () => ({
   ImportacaoFrequenciaRepository: {
-    findErrorsByReportId: mock(),
     findMatriculaByCodigo: mockFindMatriculaByCodigo,
-    findReportById: mock(),
-    findReports: mock(),
-    findReportWithErrors: mock(),
   },
 }))
 
@@ -75,29 +56,18 @@ mock.module('xlsx', () => ({
   utils: { sheet_to_json: mockSheetToJson },
 }))
 
-const mockBatchInsert = mock<(table: unknown, data: unknown[]) => Promise<void>>()
-mockBatchInsert.mockImplementation(async () => {})
-
-mock.module('@/utils/batch-insert', () => ({
-  batchInsert: mockBatchInsert,
-}))
-
 interface DbCall {
   data: Record<string, unknown>
   table: unknown
 }
 
-const insertCalls: DbCall[] = []
 const txInsertCalls: DbCall[] = []
-const updateCalls: DbCall[] = []
 const txDeleteCalls: unknown[] = []
 
 const cfg = {
   failTxDelete: false,
-  insertReturning: mock<(table: unknown, data: unknown) => unknown[]>(),
   txInsertReturning: mock<(table: unknown, data: unknown) => unknown[]>(),
   txSelectResults: [] as unknown[],
-  updateReturning: mock<(table: unknown, data: unknown) => unknown[]>(),
 }
 
 mock.module('@/database/client', () => {
@@ -126,25 +96,7 @@ mock.module('@/database/client', () => {
 
   return {
     db: {
-      insert: (table: unknown) => ({
-        values: (data: unknown) => {
-          insertCalls.push({ data: data as Record<string, unknown>, table })
-          return {
-            returning: () => Promise.resolve(cfg.insertReturning(table, data)),
-          }
-        },
-      }),
       transaction: (callback: (t: typeof tx) => Promise<unknown>) => callback(tx),
-      update: (table: unknown) => ({
-        set: (data: unknown) => {
-          updateCalls.push({ data: data as Record<string, unknown>, table })
-          return {
-            where: () => ({
-              returning: () => Promise.resolve(cfg.updateReturning(table, data)),
-            }),
-          }
-        },
-      }),
     },
   }
 })
@@ -155,7 +107,6 @@ const { ImportacaoFrequenciaService } = await import('../service')
 // Fixtures
 // ---------------------------------------------------------------------------
 
-const MOCK_REPORT = { id: 'report-1' }
 const MOCK_FREQUENCIA = { id: 'frequencia-1' }
 
 const BUFFER = new ArrayBuffer(8)
@@ -203,24 +154,17 @@ beforeEach(() => {
   cfg.failTxDelete = false
   cfg.txSelectResults = []
 
-  insertCalls.length = 0
   txInsertCalls.length = 0
-  updateCalls.length = 0
   txDeleteCalls.length = 0
 
   mockFindMatriculaByCodigo.mockClear()
   mockFindMatriculaByCodigo.mockResolvedValue(MOCK_MATRICULA)
-  mockBatchInsert.mockClear()
   mockXlsxRead.mockClear()
   mockSheetToJson.mockClear()
 
   mockXlsxRead.mockImplementation(() => workbookComRef('A1:Z1'))
   mockSheetToJson.mockImplementation(() => [])
 
-  cfg.insertReturning.mockImplementation((table) =>
-    table === importReportTable ? [MOCK_REPORT] : [],
-  )
-  cfg.updateReturning.mockImplementation(() => [MOCK_REPORT])
   cfg.txInsertReturning.mockImplementation((table) =>
     table === frequenciaTable ? [MOCK_FREQUENCIA] : [],
   )
@@ -241,7 +185,6 @@ describe('ImportacaoFrequenciaService.importar - arquivo válido', () => {
       errors: [],
       filename: 'frequencias.xlsx',
       processedRows: 1,
-      reportId: 'report-1',
       status: 'success',
       successRows: 1,
       totalRows: 1,
@@ -270,25 +213,6 @@ describe('ImportacaoFrequenciaService.importar - arquivo válido', () => {
 
     // Limpeza das frequências antigas antes da importação
     expect(txDeleteCalls).toContain(frequenciaTable)
-
-    // Relatório finalizado como success
-    const finalUpdate = updateCalls[updateCalls.length - 1]
-    expect(finalUpdate?.data).toMatchObject({
-      failedRows: 0,
-      processedRows: 1,
-      status: 'success',
-      successRows: 1,
-      totalRows: 1,
-    })
-
-    // Relatório criado exatamente uma vez via db.insert
-    expect(insertCalls).toHaveLength(1)
-    expect(insertCalls[0].table).toBe(importReportTable)
-
-    // Nenhum erro persistido
-    expect(mockBatchInsert.mock.calls).toHaveLength(1)
-    expect(mockBatchInsert.mock.calls[0][0]).toBe(importReportErrorTable)
-    expect(mockBatchInsert.mock.calls[0][1]).toEqual([])
   })
 
   it('deve converter valores de célula variados (número e booleano)', async () => {
@@ -323,9 +247,6 @@ describe('ImportacaoFrequenciaService.importar - arquivo válido', () => {
     expect(result.errors[0].error).toContain('Matrícula não encontrada')
 
     expect(txInsertCalls.filter((c) => c.table === frequenciaTable)).toHaveLength(0)
-
-    const finalUpdate = updateCalls[updateCalls.length - 1]
-    expect(finalUpdate?.data).toMatchObject({ failedRows: 1, status: 'success', successRows: 0 })
   })
 
   it('deve registrar erro quando a frequência já está cadastrada', async () => {
@@ -490,20 +411,7 @@ describe('ImportacaoFrequenciaService.importar - arquivo inválido', () => {
 })
 
 describe('ImportacaoFrequenciaService.importar - falhas de infraestrutura', () => {
-  it('deve lançar ImportacaoReportError quando o relatório não é criado', async () => {
-    cfg.insertReturning.mockImplementation(() => [])
-    mockSheetToJson.mockImplementation(() => [linhaFrequencia()])
-
-    const error = await capturarErro(
-      ImportacaoFrequenciaService.importar(BUFFER, 'frequencias.xlsx'),
-    )
-
-    expect(error).toBeInstanceOf(ImportacaoReportError)
-    expect((error as AppError).details).toEqual({ rollback: false })
-    expect(updateCalls).toHaveLength(0)
-  })
-
-  it('deve marcar relatório como failed e encapsular erro em AppError com rollback', async () => {
+  it('deve encapsular erro fatal em AppError com rollback', async () => {
     cfg.failTxDelete = true
     mockSheetToJson.mockImplementation(() => [linhaFrequencia()])
 
@@ -515,37 +423,6 @@ describe('ImportacaoFrequenciaService.importar - falhas de infraestrutura', () =
     const appError = error as AppError
     expect(appError.code).toBe(ErrorCode.INTERNAL_ERROR)
     expect(appError.details).toEqual({ rollback: true })
-
-    const finalUpdate = updateCalls[updateCalls.length - 1]
-    expect(finalUpdate?.data).toMatchObject({ failedRows: 0, status: 'failed' })
-    expect(finalUpdate?.data.errorMessage).toBeTruthy()
-  })
-
-  it('deve ignorar falha ao atualizar relatório após erro fatal', async () => {
-    cfg.failTxDelete = true
-    cfg.updateReturning.mockImplementation(() => {
-      throw new Error('falha ao atualizar relatório')
-    })
-    mockSheetToJson.mockImplementation(() => [linhaFrequencia()])
-
-    const errosLog: unknown[][] = []
-    const originalConsoleError = console.error
-    console.error = (...args: unknown[]) => {
-      errosLog.push(args)
-    }
-
-    let error: unknown
-    try {
-      error = await capturarErro(ImportacaoFrequenciaService.importar(BUFFER, 'frequencias.xlsx'))
-    } finally {
-      console.error = originalConsoleError
-    }
-
-    expect(error).toBeInstanceOf(AppError)
-    expect((error as AppError).code).toBe(ErrorCode.INTERNAL_ERROR)
-    expect(errosLog.some((args) => String(args[0]).includes('Erro ao atualizar relatório'))).toBe(
-      true,
-    )
   })
 
   it('deve lançar ImportacaoConcorrenteError quando já existe importação em andamento', async () => {
@@ -561,22 +438,19 @@ describe('ImportacaoFrequenciaService.importar - falhas de infraestrutura', () =
     await primeira
   })
 
-  it('deve atualizar o relatório a cada 50 linhas processadas', async () => {
-    const rows = Array.from({ length: 60 }, (_, i) =>
-      linhaFrequencia({ matricula: `2024.1.${String(i + 1).padStart(4, '0')}` }),
-    )
-    mockSheetToJson.mockImplementation(() => rows)
+  it('deve liberar o lock após falha fatal e permitir nova importação', async () => {
+    // Primeira importação falha na transação (rollback) e deve liberar o lock
+    cfg.failTxDelete = true
+    mockSheetToJson.mockImplementation(() => [linhaFrequencia()])
 
-    const result = await ImportacaoFrequenciaService.importar(BUFFER, 'frequencias.xlsx')
+    const primeiroErro = await capturarErro(ImportacaoFrequenciaService.importar(BUFFER, 'a.xlsx'))
+    expect(primeiroErro).toBeInstanceOf(AppError)
+    expect((primeiroErro as AppError).details).toEqual({ rollback: true })
 
-    expect(result.successRows).toBe(60)
+    // Segunda importação (após a falha) adquire o lock normalmente
+    cfg.failTxDelete = false
+    const result = await ImportacaoFrequenciaService.importar(BUFFER, 'b.xlsx')
 
-    const progresso = updateCalls.filter(
-      (c) => c.data.processedRows === 50 && c.data.status === undefined,
-    )
-    expect(progresso).toHaveLength(1)
-
-    const finalUpdate = updateCalls[updateCalls.length - 1]
-    expect(finalUpdate?.data).toMatchObject({ processedRows: 60, status: 'success' })
+    expect(result).toMatchObject({ status: 'success', successRows: 1 })
   })
 })

@@ -9,29 +9,6 @@ import { db } from '@/database/client'
 export const BATCH_SIZE = 50
 
 /**
- * Insere registros em lotes (sem `.returning()`).
- * Útil para operações que não precisam dos IDs gerados.
- *
- * @example
- * ```ts
- * await batchInsert(importReportErrorTable, errors)
- * ```
- */
-export async function batchInsert(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  table: any,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  data: any[],
-): Promise<void> {
-  if (data.length === 0) return
-
-  for (let i = 0; i < data.length; i += BATCH_SIZE) {
-    const chunk = data.slice(i, i + BATCH_SIZE)
-    await db.insert(table).values(chunk)
-  }
-}
-
-/**
  * Insere registros em lotes com `.returning()` e progresso opcional no terminal.
  * Retorna todos os registros inseridos (com os IDs gerados).
  *

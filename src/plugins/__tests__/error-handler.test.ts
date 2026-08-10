@@ -1,21 +1,14 @@
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
+import { describe, expect, it } from 'bun:test'
 import { Elysia, t } from 'elysia'
 
 import { AppError } from '@/errors/AppError'
 import { ErrorCode } from '@/errors/error-codes'
 import { HttpStatusCode } from '@/errors/http-status-codes'
+import { silenciarConsole } from '@/test-utils/silence-console'
 
 import { setupErrorHandler } from '../error-handler'
 
-const originalConsoleError = console.error
-
-beforeAll(() => {
-  console.error = () => {}
-})
-
-afterAll(() => {
-  console.error = originalConsoleError
-})
+silenciarConsole()
 
 function createApp() {
   return new Elysia()

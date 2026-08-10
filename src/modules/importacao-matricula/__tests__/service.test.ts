@@ -1,17 +1,16 @@
 import type { WorkBook } from 'xlsx'
 
-import { afterAll, beforeAll, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { beforeEach, describe, expect, it, mock } from 'bun:test'
 
 import {
   curso as cursoTable,
   estudante as estudanteTable,
   frequencia as frequenciaTable,
-  importReportError as importReportErrorTable,
-  importReport as importReportTable,
   matricula as matriculaTable,
 } from '@/database/schema'
 import { AppError } from '@/errors/AppError'
 import { ErrorCode } from '@/errors/error-codes'
+import { silenciarConsole } from '@/test-utils/silence-console'
 
 import type { XLSXRow } from '../dtos'
 
@@ -20,21 +19,9 @@ import {
   ImportacaoArquivoInvalidoError,
   ImportacaoColunasInvalidasError,
   ImportacaoConcorrenteError,
-  ImportacaoReportError,
 } from '../errors'
 
-const originalLog = console.log
-const originalError = console.error
-
-beforeAll(() => {
-  console.log = () => {}
-  console.error = () => {}
-})
-
-afterAll(() => {
-  console.log = originalLog
-  console.error = originalError
-})
+silenciarConsole('error', 'log')
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -52,29 +39,18 @@ mock.module('xlsx', () => ({
   utils: { sheet_to_json: mockSheetToJson },
 }))
 
-const mockBatchInsert = mock<(table: unknown, data: unknown[]) => Promise<void>>()
-mockBatchInsert.mockImplementation(async () => {})
-
-mock.module('@/utils/batch-insert', () => ({
-  batchInsert: mockBatchInsert,
-}))
-
 interface DbCall {
   data: Record<string, unknown>
   table: unknown
 }
 
-const insertCalls: DbCall[] = []
 const txInsertCalls: DbCall[] = []
-const updateCalls: DbCall[] = []
 const txDeleteCalls: unknown[] = []
 
 const cfg = {
   cursos: [] as unknown[],
   failTxDelete: false,
-  insertReturning: mock<(table: unknown, data: unknown) => unknown[]>(),
   txInsertReturning: mock<(table: unknown, data: unknown) => unknown[]>(),
-  updateReturning: mock<(table: unknown, data: unknown) => unknown[]>(),
 }
 
 mock.module('@/database/client', () => {
@@ -103,28 +79,10 @@ mock.module('@/database/client', () => {
 
   return {
     db: {
-      insert: (table: unknown) => ({
-        values: (data: unknown) => {
-          insertCalls.push({ data: data as Record<string, unknown>, table })
-          return {
-            returning: () => Promise.resolve(cfg.insertReturning(table, data)),
-          }
-        },
-      }),
       select: () => ({
         from: () => cfg.cursos,
       }),
       transaction: (callback: (t: typeof tx) => Promise<unknown>) => callback(tx),
-      update: (table: unknown) => ({
-        set: (data: unknown) => {
-          updateCalls.push({ data: data as Record<string, unknown>, table })
-          return {
-            where: () => ({
-              returning: () => Promise.resolve(cfg.updateReturning(table, data)),
-            }),
-          }
-        },
-      }),
     },
   }
 })
@@ -135,7 +93,6 @@ const { ImportacaoMatriculaService } = await import('../service')
 // Fixtures
 // ---------------------------------------------------------------------------
 
-const MOCK_REPORT = { id: 'report-1' }
 const MOCK_CURSO = {
   id: 'curso-1',
   matrizVinculo: 1,
@@ -190,14 +147,6 @@ function linhaMatricula(overrides: Partial<XLSXRow> = {}): XLSXRow {
   }
 }
 
-function linhaMatriculaDe(index: number): XLSXRow {
-  return linhaMatricula({
-    email_institucional: `estudante${index}@faculdade.edu.br`,
-    matricula: `2024.1.${String(index).padStart(4, '0')}`,
-    nome_estudante: `Estudante ${index}`,
-  })
-}
-
 function workbookComRef(ref?: string): WorkBook {
   return {
     SheetNames: ['Dados'],
@@ -211,22 +160,15 @@ beforeEach(() => {
   cfg.cursos = []
   cfg.failTxDelete = false
 
-  insertCalls.length = 0
   txInsertCalls.length = 0
-  updateCalls.length = 0
   txDeleteCalls.length = 0
 
-  mockBatchInsert.mockClear()
   mockXlsxRead.mockClear()
   mockSheetToJson.mockClear()
 
   mockXlsxRead.mockImplementation(() => workbookComRef('A1:Z1'))
   mockSheetToJson.mockImplementation(() => [])
 
-  cfg.insertReturning.mockImplementation((table) =>
-    table === importReportTable ? [MOCK_REPORT] : [],
-  )
-  cfg.updateReturning.mockImplementation(() => [MOCK_REPORT])
   cfg.txInsertReturning.mockImplementation((table) => {
     if (table === cursoTable) return [MOCK_CURSO]
     if (table === estudanteTable) return [MOCK_ESTUDANTE]
@@ -250,7 +192,6 @@ describe('ImportacaoMatriculaService.importar - arquivo válido', () => {
       errors: [],
       filename: 'matriculas.xlsx',
       processedRows: 1,
-      reportId: 'report-1',
       status: 'success',
       successRows: 1,
       totalRows: 1,
@@ -296,24 +237,6 @@ describe('ImportacaoMatriculaService.importar - arquivo válido', () => {
     expect(txDeleteCalls).toContain(frequenciaTable)
     expect(txDeleteCalls).toContain(matriculaTable)
     expect(txDeleteCalls).toContain(estudanteTable)
-
-    // Relatório finalizado como success
-    const finalUpdate = updateCalls[updateCalls.length - 1]
-    expect(finalUpdate?.data).toMatchObject({
-      failedRows: 0,
-      processedRows: 1,
-      status: 'success',
-      successRows: 1,
-      totalRows: 1,
-    })
-
-    // Relatório criado exatamente uma vez via db.insert
-    expect(insertCalls).toHaveLength(1)
-    expect(insertCalls[0].table).toBe(importReportTable)
-
-    // Nenhum erro persistido
-    expect(mockBatchInsert.mock.calls).toHaveLength(1)
-    expect(mockBatchInsert.mock.calls[0][1]).toEqual([])
   })
 
   it('deve reutilizar curso e estudante quando as linhas repetem', async () => {
@@ -425,19 +348,6 @@ describe('ImportacaoMatriculaService.importar - linhas com erro', () => {
       value: null,
     })
     expect(result.errors[0].error).toContain('Email institucional inválido')
-
-    const finalUpdate = updateCalls[updateCalls.length - 1]
-    expect(finalUpdate?.data).toMatchObject({
-      failedRows: 1,
-      processedRows: 2,
-      status: 'success',
-      successRows: 1,
-    })
-
-    // Erros persistidos via batchInsert
-    expect(mockBatchInsert.mock.calls).toHaveLength(1)
-    expect(mockBatchInsert.mock.calls[0][0]).toBe(importReportErrorTable)
-    expect(mockBatchInsert.mock.calls[0][1]).toHaveLength(1)
   })
 
   it('deve truncar registration longo registrado no erro de linha', async () => {
@@ -599,18 +509,7 @@ describe('ImportacaoMatriculaService.importar - arquivo inválido', () => {
 })
 
 describe('ImportacaoMatriculaService.importar - falhas de infraestrutura', () => {
-  it('deve lançar ImportacaoReportError quando o relatório não é criado', async () => {
-    cfg.insertReturning.mockImplementation(() => [])
-    mockSheetToJson.mockImplementation(() => [linhaMatricula()])
-
-    const error = await capturarErro(ImportacaoMatriculaService.importar(BUFFER, 'matriculas.xlsx'))
-
-    expect(error).toBeInstanceOf(ImportacaoReportError)
-    expect((error as AppError).details).toEqual({ rollback: false })
-    expect(updateCalls).toHaveLength(0)
-  })
-
-  it('deve marcar relatório como failed e encapsular erro em AppError com rollback', async () => {
+  it('deve encapsular erro fatal em AppError com rollback', async () => {
     cfg.failTxDelete = true
     mockSheetToJson.mockImplementation(() => [linhaMatricula()])
 
@@ -620,37 +519,6 @@ describe('ImportacaoMatriculaService.importar - falhas de infraestrutura', () =>
     const appError = error as AppError
     expect(appError.code).toBe(ErrorCode.INTERNAL_ERROR)
     expect(appError.details).toEqual({ rollback: true })
-
-    const finalUpdate = updateCalls[updateCalls.length - 1]
-    expect(finalUpdate?.data).toMatchObject({ failedRows: 0, status: 'failed' })
-    expect(finalUpdate?.data.errorMessage).toBeTruthy()
-  })
-
-  it('deve ignorar falha ao atualizar relatório após erro fatal', async () => {
-    cfg.failTxDelete = true
-    cfg.updateReturning.mockImplementation(() => {
-      throw new Error('falha ao atualizar relatório')
-    })
-    mockSheetToJson.mockImplementation(() => [linhaMatricula()])
-
-    const errosLog: unknown[][] = []
-    const originalConsoleError = console.error
-    console.error = (...args: unknown[]) => {
-      errosLog.push(args)
-    }
-
-    let error: unknown
-    try {
-      error = await capturarErro(ImportacaoMatriculaService.importar(BUFFER, 'matriculas.xlsx'))
-    } finally {
-      console.error = originalConsoleError
-    }
-
-    expect(error).toBeInstanceOf(AppError)
-    expect((error as AppError).code).toBe(ErrorCode.INTERNAL_ERROR)
-    expect(errosLog.some((args) => String(args[0]).includes('Erro ao atualizar relatório'))).toBe(
-      true,
-    )
   })
 
   it('deve lançar ImportacaoConcorrenteError quando já existe importação em andamento', async () => {
@@ -666,20 +534,19 @@ describe('ImportacaoMatriculaService.importar - falhas de infraestrutura', () =>
     await primeira
   })
 
-  it('deve atualizar o relatório a cada 50 linhas processadas', async () => {
-    const rows = Array.from({ length: 60 }, (_, i) => linhaMatriculaDe(i))
-    mockSheetToJson.mockImplementation(() => rows)
+  it('deve liberar o lock após falha fatal e permitir nova importação', async () => {
+    // Primeira importação falha na transação (rollback) e deve liberar o lock
+    cfg.failTxDelete = true
+    mockSheetToJson.mockImplementation(() => [linhaMatricula()])
 
-    const result = await ImportacaoMatriculaService.importar(BUFFER, 'matriculas.xlsx')
+    const primeiroErro = await capturarErro(ImportacaoMatriculaService.importar(BUFFER, 'a.xlsx'))
+    expect(primeiroErro).toBeInstanceOf(AppError)
+    expect((primeiroErro as AppError).details).toEqual({ rollback: true })
 
-    expect(result.successRows).toBe(60)
+    // Segunda importação (após a falha) adquire o lock normalmente
+    cfg.failTxDelete = false
+    const result = await ImportacaoMatriculaService.importar(BUFFER, 'b.xlsx')
 
-    const progresso = updateCalls.filter(
-      (c) => c.data.processedRows === 50 && c.data.status === undefined,
-    )
-    expect(progresso).toHaveLength(1)
-
-    const finalUpdate = updateCalls[updateCalls.length - 1]
-    expect(finalUpdate?.data).toMatchObject({ processedRows: 60, status: 'success' })
+    expect(result).toMatchObject({ status: 'success', successRows: 1 })
   })
 })

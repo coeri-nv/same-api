@@ -2,9 +2,13 @@
 
 import { describe, expect, it } from 'bun:test'
 
+import { silenciarConsole } from '@/test-utils/silence-console'
+
 import type { ManutencaoRepoMethods } from '../service'
 
 import { ManutencaoService } from '../service'
+
+silenciarConsole()
 
 function mock(overrides: Partial<ManutencaoRepoMethods> = {}): ManutencaoRepoMethods {
   return {

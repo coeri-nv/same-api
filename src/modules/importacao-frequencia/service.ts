@@ -2,27 +2,15 @@ import { and, eq } from 'drizzle-orm'
 import * as XLSX from 'xlsx'
 
 import { db } from '@/database/client'
-import {
-  frequencia as frequenciaTable,
-  importReportError as importReportErrorTable,
-  importReport as importReportTable,
-} from '@/database/schema'
+import { frequencia as frequenciaTable } from '@/database/schema'
 import { AppError } from '@/errors/AppError'
 import { ErrorCode } from '@/errors/error-codes'
 import { HttpStatusCode } from '@/errors/http-status-codes'
-import { clearProcessing, setProcessing } from '@/modules/health/processing'
-import { batchInsert } from '@/utils/batch-insert'
+import { finishProcessing, tryStartProcessing } from '@/modules/health/processing'
 import { extrairMensagemErro, LIMITES_COLUNAS, truncarTexto } from '@/utils/error-messages'
 import { sanitizeString } from '@/validation/sanitize'
 
-import type {
-  CreateImportReportDTO,
-  CreateImportReportErrorDTO,
-  UpdateImportReportDTO,
-  XLSXRow,
-} from './dtos'
-import type { ImportReportErrorResponseDTO } from './mappers'
-import type { ImportReportWithErrorsResult } from './repository'
+import type { XLSXRow } from './dtos'
 
 import { COLUNAS_OBRIGATORIAS } from './dtos'
 import {
@@ -30,8 +18,6 @@ import {
   ImportacaoArquivoInvalidoError,
   ImportacaoColunasInvalidasError,
   ImportacaoConcorrenteError,
-  ImportacaoReportError,
-  ImportacaoReportNotFoundError,
 } from './errors'
 import { ImportacaoFrequenciaRepository } from './repository'
 
@@ -64,94 +50,29 @@ interface ErroLinha {
 type TxClient = Parameters<Parameters<typeof db.transaction>[0]>[0]
 
 // ---------------------------------------------------------------------------
-// Import Report Repository (inline)
-// ---------------------------------------------------------------------------
-
-const ImportReportRepository = {
-  async addManyErrors(data: CreateImportReportErrorDTO[]) {
-    await batchInsert(importReportErrorTable, data)
-  },
-
-  async create(data: CreateImportReportDTO) {
-    const [created] = await db.insert(importReportTable).values(data).returning()
-    return created ?? null
-  },
-
-  async update(id: string, data: UpdateImportReportDTO) {
-    const [updated] = await db
-      .update(importReportTable)
-      .set({ ...data, updatedAt: new Date() })
-      .where(eq(importReportTable.id, id))
-      .returning()
-
-    return updated ?? null
-  },
-}
-
-// ---------------------------------------------------------------------------
 // Service
 // ---------------------------------------------------------------------------
 
-let importacaoEmAndamento = false
-
 export abstract class ImportacaoFrequenciaService {
-  /**
-   * Busca os erros de um relatório de importação específico.
-   */
-  static async buscarErrosPorRelatorioId(
-    reportId: string,
-  ): Promise<ImportReportErrorResponseDTO[]> {
-    const report = await ImportacaoFrequenciaRepository.findReportById(reportId)
-
-    if (!report) {
-      throw new ImportacaoReportNotFoundError()
-    }
-
-    return await ImportacaoFrequenciaRepository.findErrorsByReportId(reportId)
-  }
-
-  // -----------------------------------------------------------------------
-  // Consultas
-  // -----------------------------------------------------------------------
-
-  /**
-   * Busca um relatório de importação pelo ID, incluindo seus erros.
-   */
-  static async buscarRelatorioPorId(id: string): Promise<ImportReportWithErrorsResult> {
-    const result = await ImportacaoFrequenciaRepository.findReportWithErrors(id)
-
-    if (!result) {
-      throw new ImportacaoReportNotFoundError()
-    }
-
-    return result
-  }
-
   /**
    * Executa a importação completa de frequências a partir de um arquivo XLSX.
    *
    * Fluxo:
    * 1. Parse e validação estrutural do XLSX (fora de transação)
-   * 2. Criação do relatório de importação (fora de transação)
-   * 3. Processamento linha a linha em transação:
+   * 2. Processamento linha a linha em transação:
    *    - Busca a matrícula pelo código (link principal; o código é a fonte da
    *      verdade do vínculo estudante + curso)
    *    - Cria registro de frequência
-   * 4. Atualização final do relatório com contagens e erros
    *
    * Durante toda a execução o servidor fica em modo de processamento,
    * com /health retornando 503 e as demais rotas bloqueadas pelo db-guard.
    */
   static async importar(buffer: ArrayBuffer, filename: string) {
-    // --- Prevenção de concorrência ---
-    if (importacaoEmAndamento) {
+    // --- Prevenção de concorrência (lock global compartilhado com o módulo de matrículas) ---
+    if (!tryStartProcessing(`Importação de frequências: ${filename}`)) {
       throw new ImportacaoConcorrenteError()
     }
-    importacaoEmAndamento = true
 
-    setProcessing(`Importação de frequências: ${filename}`)
-
-    let reportId: null | string = null
     const startTime = Date.now()
     const erros: ErroLinha[] = []
     let transacaoIniciada = false
@@ -219,16 +140,7 @@ export abstract class ImportacaoFrequenciaService {
         throw new ImportacaoColunasInvalidasError(colunasFaltantes, colunasExtras)
       }
 
-      // --- 3. Criar relatório de importação ---
-      const report = await ImportReportRepository.create({ filename })
-
-      if (!report) {
-        throw new ImportacaoReportError()
-      }
-
-      reportId = report.id
-
-      // --- 4. Transação de dados ---
+      // --- 3. Transação de dados ---
       let successRows = 0
       let processedRows = 0
 
@@ -251,13 +163,6 @@ export abstract class ImportacaoFrequenciaService {
             }
 
             processedRows++
-
-            // Atualiza contagem no relatório a cada 50 linhas
-            if (processedRows % 50 === 0) {
-              await ImportReportRepository.update(reportId as string, {
-                processedRows,
-              })
-            }
           } catch (error) {
             // Erro inesperado na linha → registra e continua
             processedRows++
@@ -283,30 +188,8 @@ export abstract class ImportacaoFrequenciaService {
         }
       })
 
-      // --- 5. Persistir erros e finalizar relatório ---
+      // --- 4. Resultado ---
       const durationMs = Date.now() - startTime
-
-      await ImportReportRepository.addManyErrors(
-        erros.map((e) => ({
-          column: e.column,
-          error: e.error,
-          registration: e.registration,
-          reportId: reportId as string,
-          rowNumber: e.rowNumber,
-          studentName: e.studentName,
-          value: e.value,
-        })),
-      )
-
-      await ImportReportRepository.update(reportId, {
-        durationMs,
-        failedRows: erros.length,
-        finishedAt: new Date(),
-        processedRows,
-        status: 'success',
-        successRows,
-        totalRows: rawData.length,
-      })
 
       return {
         durationMs,
@@ -320,43 +203,15 @@ export abstract class ImportacaoFrequenciaService {
         })),
         filename,
         processedRows,
-        reportId,
         status: 'success',
         successRows,
         totalRows: rawData.length,
       }
     } catch (error) {
-      if (reportId) {
-        const durationMs = Date.now() - startTime
-        const errorMessage =
-          truncarTexto(extrairMensagemErro(error), LIMITES_COLUNAS.reportError) ?? ''
-
-        await ImportReportRepository.addManyErrors(
-          erros.map((e) => ({
-            column: e.column,
-            error: e.error,
-            registration: e.registration,
-            reportId: reportId as string,
-            rowNumber: e.rowNumber,
-            studentName: e.studentName,
-            value: e.value,
-          })),
-        )
-
-        await ImportReportRepository.update(reportId, {
-          durationMs,
-          errorMessage,
-          failedRows: erros.length,
-          finishedAt: new Date(),
-          status: 'failed',
-        }).catch((updateError) => {
-          console.error(
-            '[ImportacaoFrequencia] Erro ao atualizar relatório após falha:',
-            updateError,
-          )
-        })
-      }
-
+      // Erro fatal — a transação foi revertida (rollback automático do PostgreSQL)
+      // se `transacaoIniciada === true`, o banco já voltou ao estado anterior.
+      // Se `transacaoIniciada === false`, o erro ocorreu antes de qualquer
+      // modificação no banco (nada a reverter).
       if (
         error instanceof AppError &&
         typeof error.details === 'object' &&
@@ -373,17 +228,9 @@ export abstract class ImportacaoFrequenciaService {
         { rollback: transacaoIniciada },
       )
     } finally {
-      importacaoEmAndamento = false
-      clearProcessing()
+      finishProcessing()
       console.log(`[ImportacaoFrequencia] Finalizada: ${filename} (${Date.now() - startTime}ms)`)
     }
-  }
-
-  /**
-   * Lista todos os relatórios de importação, ordenados do mais recente para o mais antigo.
-   */
-  static async listarRelatorios() {
-    return await ImportacaoFrequenciaRepository.findReports()
   }
 
   // -----------------------------------------------------------------------

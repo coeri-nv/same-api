@@ -1,22 +1,15 @@
-import { afterAll, beforeAll, describe, expect, it, mock } from 'bun:test'
-
-const originalConsoleError = console.error
-
-beforeAll(() => {
-  console.error = () => {}
-})
-
-afterAll(() => {
-  console.error = originalConsoleError
-})
+import { describe, expect, it, mock } from 'bun:test'
 
 import { AppError } from '@/errors/AppError'
 import { ErrorCode } from '@/errors/error-codes'
 import { HttpStatusCode } from '@/errors/http-status-codes'
+import { silenciarConsole } from '@/test-utils/silence-console'
 
 import type { CreateCursoDTO, CursoResponseDTO, UpdateCursoDTO } from '../dtos'
 
 import { CursoCreationError, CursoUpdateError } from '../errors'
+
+silenciarConsole()
 
 const mockCreate = mock<(data: CreateCursoDTO) => Promise<CursoResponseDTO | null>>()
 const mockFindById = mock<(id: string) => Promise<CursoResponseDTO | null>>()
