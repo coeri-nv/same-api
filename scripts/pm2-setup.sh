@@ -11,9 +11,10 @@
 #   2. Valida o .env com checagens detalhadas (conexão com banco)
 #   3. Cria diretórios de logs
 #   4. Instala dependências
-#   5. Compila build de produção
-#   6. Inicia no PM2 e salva dump
-#   7. Verifica saúde da aplicação
+#   5. Sincroniza o schema com o banco (drizzle push)
+#   6. Compila build de produção
+#   7. Inicia no PM2 e salva dump
+#   8. Verifica saúde da aplicação
 # ==============================================================================
 
 set -euo pipefail
@@ -55,7 +56,7 @@ echo -e "${BOLD}
 # ==============================================================================
 # FASE 1 — Verificação de Ferramentas
 # ==============================================================================
-header "FASE 1/7 — Verificando Ferramentas"
+header "FASE 1/8 — Verificando Ferramentas"
 
 ALL_OK=true
 
@@ -137,7 +138,7 @@ success "Todas as ferramentas essenciais estão instaladas!"
 # ==============================================================================
 # FASE 2 — Verificação do .env
 # ==============================================================================
-header "FASE 2/7 — Verificando .env"
+header "FASE 2/8 — Verificando .env"
 
 ENV_OK=true
 
@@ -216,7 +217,7 @@ echo ""
 # ==============================================================================
 # FASE 3 — Diretório de Logs
 # ==============================================================================
-header "FASE 3/7 — Preparando Diretórios"
+header "FASE 3/8 — Preparando Diretórios"
 
 mkdir -p logs/pid && success "Diretório logs/ criado" || {
   error "Não foi possível criar logs/"
@@ -226,7 +227,7 @@ mkdir -p logs/pid && success "Diretório logs/ criado" || {
 # ==============================================================================
 # FASE 4 — Instalar Dependências
 # ==============================================================================
-header "FASE 4/7 — Instalando Dependências"
+header "FASE 4/8 — Instalando Dependências"
 
 info "bun install..."
 bun install || {
@@ -238,9 +239,28 @@ bun install || {
 success "Dependências instaladas"
 
 # ==============================================================================
+# FASE 4b — Sincronizar Schema (Drizzle Push)
+# ==============================================================================
+# Cria/atualiza as tabelas no banco a partir do schema (método preferido:
+# push, sem arquivos de migração). Falha claramente se o banco não estiver
+# acessível — a aplicação só sobe com o schema montado.
+header "FASE 4b/8 — Sincronizando Schema"
+
+info "bun run db:push..."
+echo ""
+bun run db:push || {
+  error "Falha ao sincronizar o schema (db:push)"
+  hint "Verifique se o PostgreSQL está no ar e a DATABASE_URL está correta"
+  hint "Teste a conexão: pg_isready -h localhost -p 5432"
+  exit 1
+}
+echo ""
+success "Schema sincronizado com o banco (drizzle push)"
+
+# ==============================================================================
 # FASE 5 — Build de Produção
 # ==============================================================================
-header "FASE 5/7 — Compilando Build"
+header "FASE 6/8 — Compilando Build"
 
 info "bun run build (testes + typecheck + lint + build)..."
 echo ""
@@ -255,7 +275,7 @@ success "Build de produção concluído (dist/index.js)"
 # ==============================================================================
 # FASE 6 — Iniciar no PM2
 # ==============================================================================
-header "FASE 6/7 — Iniciando no PM2"
+header "FASE 7/8 — Iniciando no PM2"
 
 # Para instância anterior, se existir
 pm2 delete ecosystem.config.js 2>/dev/null || true
@@ -282,7 +302,7 @@ echo ""
 # ==============================================================================
 # FASE 7 — Verificação de Saúde
 # ==============================================================================
-header "FASE 7/7 — Verificando Saúde"
+header "FASE 8/8 — Verificando Saúde"
 
 info "Aguardando aplicação iniciar..."
 sleep 3

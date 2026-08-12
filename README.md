@@ -9,6 +9,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-Strict-%233178C6?logo=typescript&style=for-the-badge)](https://www.typescriptlang.org)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Drizzle-%234169E1?logo=postgresql&style=for-the-badge)](https://orm.drizzle.team)
 [![OpenAPI](https://img.shields.io/badge/OpenAPI-3.1-%236BA539?logo=openapi&style=for-the-badge)](https://www.openapis.org)
+[![PM2](https://img.shields.io/badge/PM2-7-%232B037A?logo=pm2&style=for-the-badge)](https://pm2.io)
 
 <hr />
 
@@ -269,9 +270,30 @@ DATABASE_URL=postgresql://postgres:senha@localhost:5432/same
 # Porta da aplicação (opcional, padrão: 3001)
 PORT=3001
 
-# Ambiente de execução
+# Ambiente de execução (development, production, test)
 NODE_ENV=development
+
+# Tamanho máximo do arquivo de importação em MB (padrão: 50, máximo: 200)
+MAX_FILE_SIZE_MB=50
 ```
+
+#### 📋 Referência das variáveis
+
+| Variável           | Obrigatória | Padrão        | Descrição                                                                                                      |
+| ------------------ | ----------- | ------------- | -------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`     | ✅ Sim      | —             | String de conexão com o PostgreSQL (`postgresql://usuario:senha@host:porta/banco`). A API **não sobe sem ela** |
+| `PORT`             | ❌ Não      | `3001`        | Porta em que a API escuta (validada em `src/env.ts`)                                                           |
+| `NODE_ENV`         | ✅ Sim      | `development` | Ambiente de execução: `development`, `production` ou `test`                                                    |
+| `MAX_FILE_SIZE_MB` | ❌ Não      | `50`          | Limite máximo do arquivo de importação (1–200 MB)                                                              |
+
+#### 🏭 Comportamento em produção (PM2)
+
+No deploy com PM2 (`ecosystem.config.js`), `PORT` (`8081`) e `NODE_ENV` (`production`) são **injetados pelo PM2** e sobrescrevem os valores do `.env`. As variáveis **manuais** que você precisa configurar à mão no servidor são:
+
+- **`DATABASE_URL`** — obrigatória; ajuste para a string de conexão real do banco de produção;
+- **`MAX_FILE_SIZE_MB`** — aumente se for importar planilhas grandes (o padrão é 50 MB; o máximo aceito é 200 MB).
+
+> ℹ️ O Bun lê o `.env` automaticamente, mas **não sobrescreve** variáveis já definidas no ambiente — por isso a injeção do PM2 vence o `.env`.
 
 ### 3. Inicie o banco de dados
 
@@ -345,7 +367,7 @@ bash scripts/pm2-setup.sh
 - Detecta valores placeholder (`senha`, `CHANGE_ME`)
 - Testa conexão com o PostgreSQL via `pg_isready`
 - Cria diretório `logs/`
-- Executa `bun install`, `bun run build`
+- Executa `bun install`, `bun run db:push` (monta o schema no banco), `bun run build`
 - Inicia no PM2 e salva o dump
 - Faz health check via HTTP ao final
 - Mostra resumo com URLs e comandos úteis
