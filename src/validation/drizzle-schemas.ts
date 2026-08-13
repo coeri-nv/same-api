@@ -146,13 +146,13 @@ const _cursoInsert = createInsertSchema(cursoTable, {
   prazoIntegralizacaoSemestres: T.Integer({
     description: 'Prazo de integralização curricular em semestres',
     examples: [8],
-    maximum: 18,
+    maximum: 20,
     minimum: 1,
   }),
   prazoLimiteIntegralizacaoSemestres: T.Integer({
     description: 'Prazo limite de integralização em semestres',
     examples: [12],
-    maximum: 18,
+    maximum: 40,
     minimum: 1,
   }),
 })
@@ -181,7 +181,7 @@ const _cursoUpdate = createUpdateSchema(cursoTable, {
     T.Integer({
       description: 'Novo prazo de integralização em semestres',
       examples: [10],
-      maximum: 18,
+      maximum: 20,
       minimum: 1,
     }),
   ),
@@ -189,7 +189,7 @@ const _cursoUpdate = createUpdateSchema(cursoTable, {
     T.Integer({
       description: 'Novo prazo limite de integralização em semestres',
       examples: [14],
-      maximum: 18,
+      maximum: 40,
       minimum: 1,
     }),
   ),

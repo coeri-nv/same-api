@@ -227,6 +227,24 @@ describe('translateErrorMessage (via extractValidationErrors)', () => {
     expect(translate('Expected integer')).toBe('Deve ser um número inteiro')
   })
 
+  it('deve traduzir valor máximo de inteiro', () => {
+    expect(translate('Expected integer to be less or equal to 18')).toBe(
+      'Valor máximo de 18 permitido',
+    )
+  })
+
+  it('deve traduzir valor mínimo de inteiro', () => {
+    expect(translate('Expected integer to be greater or equal to 1')).toBe(
+      'Valor mínimo de 1 obrigatório',
+    )
+  })
+
+  it('deve traduzir valor máximo de número', () => {
+    expect(translate('Expected number to be less or equal to 100')).toBe(
+      'Valor máximo de 100 permitido',
+    )
+  })
+
   it('deve traduzir expected object', () => {
     expect(translate('Expected object')).toBe('Deve ser um objeto válido')
   })

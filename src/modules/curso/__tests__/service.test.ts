@@ -18,7 +18,7 @@ describe('CursoService.validatePrazos', () => {
   })
 
   it('deve aceitar diferença grande entre prazos', () => {
-    expect(() => validatePrazos(4, 18)).not.toThrow()
+    expect(() => validatePrazos(4, 40)).not.toThrow()
   })
 
   it('deve aceitar diferença mínima de 1 semestre', () => {
@@ -54,6 +54,6 @@ describe('CursoService.validatePrazos', () => {
   })
 
   it('deve lançar AppError para valores máximos iguais', () => {
-    expect(() => validatePrazos(18, 18)).toThrow(AppError)
+    expect(() => validatePrazos(20, 20)).toThrow(AppError)
   })
 })

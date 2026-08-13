@@ -55,6 +55,11 @@ function translateErrorMessage(englishMessage?: string): string {
     [/expected string to match/i, 'Formato inválido'],
     [/expected string length greater or equal to (\d+)/i, 'Mínimo de $1 caracteres obrigatório'],
     [/expected string length less or equal to (\d+)/i, 'Máximo de $1 caracteres ultrapassado'],
+    [/expected (?:integer|number) to be less or equal to (\d+)/i, 'Valor máximo de $1 permitido'],
+    [
+      /expected (?:integer|number) to be greater or equal to (\d+)/i,
+      'Valor mínimo de $1 obrigatório',
+    ],
     [/expected string(?!\s*to)/i, 'Deve ser um texto'],
     [/expected number/i, 'Deve ser um número válido'],
     [/expected boolean/i, 'Deve ser verdadeiro ou falso'],
