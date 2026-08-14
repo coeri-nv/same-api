@@ -111,30 +111,27 @@ describe('toFrequenciaResponse', () => {
 
 function makeRawEstudante(overrides?: Record<string, unknown>) {
   return {
-    celular: '(11) 99999-8888',
-    createdAt: new Date('2026-01-15T10:30:00.000Z'),
-    email: 'joao@email.com',
     id: '019d8373-96d0-7482-9838-a51b00466400',
     nome: 'João Silva',
-    nomeSocial: null,
-    updatedAt: new Date('2026-01-15T10:30:00.000Z'),
     ...overrides,
   }
 }
 
 describe('toFrequenciaComEstudanteResponse', () => {
-  it('deve incluir dados do estudante na resposta', () => {
+  it('deve incluir dados enxutos do estudante e o código da matrícula na resposta', () => {
     const rawEstudante = makeRawEstudante()
 
     const result = toFrequenciaComEstudanteResponse({
       ...makeRaw(),
       estudante: rawEstudante,
+      matricula: { codigoMatricula: '2024.1.0001' },
     })
 
     expect(result.estudante.nome).toBe('João Silva')
     expect(result.estudante.id).toBe('019d8373-96d0-7482-9838-a51b00466400')
-    expect(result.estudante.email).toBe('joao@email.com')
-    expect(result.estudante.celular).toBe('(11) 99999-8888')
+    expect(result.estudante.codigoMatricula).toBe('2024.1.0001')
+    expect(result.estudante).not.toHaveProperty('email')
+    expect(result.estudante).not.toHaveProperty('celular')
   })
 
   it('deve preservar dados da frequência ao incluir estudante', () => {
@@ -143,6 +140,7 @@ describe('toFrequenciaComEstudanteResponse', () => {
     const result = toFrequenciaComEstudanteResponse({
       ...makeRaw(),
       estudante: rawEstudante,
+      matricula: { codigoMatricula: '2024.1.0001' },
     })
 
     expect(result.unidadeCurricular).toBe('Cálculo I')

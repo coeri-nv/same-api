@@ -1,15 +1,20 @@
 import type { InferInsertModel, InferSelectModel } from 'drizzle-orm'
 
-import type { estudante as estudanteTable } from '@/database/schema'
-import type { EstudanteResponseDTO } from '@/modules/estudante/mappers'
+import type { estudante as estudanteTable, matricula as matriculaTable } from '@/database/schema'
 
 import { frequencia as frequenciaTable } from '@/database/schema'
 
-import { toEstudanteResponse } from '../estudante/mappers'
-
 export type FrequenciaComEstudanteDTO = FrequenciaResponseDTO & {
-  estudante: EstudanteResponseDTO
+  estudante: FrequenciaEstudanteDTO
 }
+
+/** Dados enxutos do estudante embutidos na resposta de frequências. */
+export type FrequenciaEstudanteDTO = {
+  codigoMatricula: string
+  id: string
+  nome: string
+}
+
 export type FrequenciaInsertEntity = InferInsertModel<typeof frequenciaTable>
 
 export type FrequenciaPublicEntity = FrequenciaSelectEntity
@@ -56,11 +61,18 @@ export const FREQUENCIA_SELECT_PUBLIC_FIELDS = {
 } as const satisfies Record<keyof FrequenciaPublicEntity, unknown>
 
 export function toFrequenciaComEstudanteResponse(
-  raw: FrequenciaPublicEntity & { estudante: typeof estudanteTable.$inferSelect },
+  raw: FrequenciaPublicEntity & {
+    estudante: Pick<typeof estudanteTable.$inferSelect, 'id' | 'nome'>
+    matricula: Pick<typeof matriculaTable.$inferSelect, 'codigoMatricula'>
+  },
 ): FrequenciaComEstudanteDTO {
   return {
     ...toFrequenciaResponse(raw),
-    estudante: toEstudanteResponse(raw.estudante),
+    estudante: {
+      codigoMatricula: raw.matricula.codigoMatricula,
+      id: raw.estudante.id,
+      nome: raw.estudante.nome,
+    },
   }
 }
 

@@ -1,7 +1,6 @@
 import { Type } from '@sinclair/typebox'
 import { Elysia, t } from 'elysia'
 
-import { estudanteSelectSchema } from '@/validation/drizzle-schemas'
 import {
   frequenciaInsertSchema,
   frequenciaSelectSchema,
@@ -147,10 +146,25 @@ const ucConflictError = t.Object(
 
 const updateFrequencia = frequenciaUpdateSchema
 
+const frequenciaEstudante = t.Object({
+  codigoMatricula: t.String({
+    description: 'Código da matrícula do estudante',
+    examples: ['2024.1.0001'],
+  }),
+  id: t.String({
+    description: 'ID único do estudante',
+    examples: ['019d8373-96d0-7482-9838-a51b00466400'],
+  }),
+  nome: t.String({
+    description: 'Nome do estudante',
+    examples: ['João Silva'],
+  }),
+})
+
 const frequenciaComEstudante = t.Composite([
   frequenciaSelectSchema,
   t.Object({
-    estudante: t.Omit(estudanteSelectSchema, ['createdAt', 'updatedAt']),
+    estudante: frequenciaEstudante,
   }),
 ])
 
@@ -243,11 +257,9 @@ const successFrequenciaComEstudante = t.Object(
           cursoId: '019d8373-96d0-7482-9838-a51b00466400',
           emailInstitucional: 'joao@instituicao.edu',
           estudante: {
-            celular: '(11) 99999-8888',
-            email: 'joao@email.com',
+            codigoMatricula: '2024.1.0001',
             id: '019d8373-96d0-7482-9838-a51b00466400',
             nome: 'João Silva',
-            nomeSocial: null,
           },
           estudanteId: '019d8373-96d0-7482-9838-a51b00466400',
           faltas: 5,

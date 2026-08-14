@@ -1,8 +1,11 @@
 import { and, desc, eq } from 'drizzle-orm'
 
 import { db } from '@/database/client'
-import { estudante as estudanteTable, frequencia as frequenciaTable } from '@/database/schema'
-import { ESTUDANTE_SELECT_PUBLIC_FIELDS } from '@/modules/estudante/mappers'
+import {
+  estudante as estudanteTable,
+  frequencia as frequenciaTable,
+  matricula as matriculaTable,
+} from '@/database/schema'
 import { CommonValidators } from '@/validation/validators'
 
 import type {
@@ -45,11 +48,16 @@ export abstract class FrequenciaRepository {
       .select({
         ...FREQUENCIA_SELECT_PUBLIC_FIELDS,
         estudante: {
-          ...ESTUDANTE_SELECT_PUBLIC_FIELDS,
+          id: estudanteTable.id,
+          nome: estudanteTable.nome,
+        },
+        matricula: {
+          codigoMatricula: matriculaTable.codigoMatricula,
         },
       })
       .from(frequenciaTable)
       .innerJoin(estudanteTable, eq(frequenciaTable.estudanteId, estudanteTable.id))
+      .innerJoin(matriculaTable, eq(frequenciaTable.matriculaId, matriculaTable.id))
       .orderBy(desc(frequenciaTable.createdAt))
 
     return records.map((r) =>
@@ -64,11 +72,16 @@ export abstract class FrequenciaRepository {
       .select({
         ...FREQUENCIA_SELECT_PUBLIC_FIELDS,
         estudante: {
-          ...ESTUDANTE_SELECT_PUBLIC_FIELDS,
+          id: estudanteTable.id,
+          nome: estudanteTable.nome,
+        },
+        matricula: {
+          codigoMatricula: matriculaTable.codigoMatricula,
         },
       })
       .from(frequenciaTable)
       .innerJoin(estudanteTable, eq(frequenciaTable.estudanteId, estudanteTable.id))
+      .innerJoin(matriculaTable, eq(frequenciaTable.matriculaId, matriculaTable.id))
       .where(eq(frequenciaTable.id, id))
 
     return record
