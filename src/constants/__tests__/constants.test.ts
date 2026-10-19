@@ -7,6 +7,7 @@ describe('ROUTES', () => {
   it('deve conter todas as rotas esperadas', () => {
     expect(ROUTES).toEqual({
       calendario: '/calendarios',
+      convite: '/convites',
       curso: '/cursos',
       docs: '/docs',
       estudante: '/estudantes',
@@ -16,6 +17,8 @@ describe('ROUTES', () => {
       importacaoMatricula: '/importacoes/matriculas',
       manutencao: '/manutencao',
       matricula: '/matriculas',
+      perfil: '/perfil',
+      usuario: '/usuarios',
     })
   })
 
@@ -41,6 +44,7 @@ describe('TAGS', () => {
   it('deve conter tags para todos os módulos', () => {
     expect(Object.keys(TAGS)).toEqual([
       'calendario',
+      'convite',
       'curso',
       'estudante',
       'frequencia',
@@ -48,6 +52,8 @@ describe('TAGS', () => {
       'importacaoMatricula',
       'manutencao',
       'matricula',
+      'perfil',
+      'usuario',
     ])
   })
 

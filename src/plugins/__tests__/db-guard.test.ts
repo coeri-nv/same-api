@@ -20,8 +20,11 @@ function createApp() {
     .use(setupErrorHandler)
     .use(createDbGuard())
     .get('/health', () => ({ status: 'healthy' }))
+    .get('/health/live', () => ({ live: true }))
+    .get('/health-admin', () => ({ admin: true }))
     .get('/docs', () => ({ docs: true }))
     .get('/docs/swagger', () => ({ swagger: true }))
+    .get('/docs-interno', () => ({ interno: true }))
     .get('/success', () => ({ data: 'ok', success: true }))
     .get('/api/data', () => ({ data: 'test' }))
 }
@@ -58,6 +61,28 @@ describe('createDbGuard - rotas públicas bypassam a verificação', () => {
 
     expect(status).toBe(200)
     expect(body).toEqual({ swagger: true })
+  })
+
+  it('deve permitir sub-rota /health/live com 200 mesmo com DB indisponível', async () => {
+    const { body, status } = await handle('/health/live')
+
+    expect(status).toBe(200)
+    expect(body).toEqual({ live: true })
+  })
+})
+
+describe('createDbGuard - matching de rota pública por segmento', () => {
+  it.each(['/health-admin', '/docs-interno'])('não deve tratar %s como pública', async (path) => {
+    const { body, status } = await handle(path)
+
+    expect(status).toBe(503)
+    expect(body).toMatchObject({
+      error: {
+        code: 'DATABASE_UNAVAILABLE',
+        statusCode: 503,
+      },
+      success: false,
+    })
   })
 })
 

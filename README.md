@@ -36,6 +36,7 @@
 | **📥 Importação Frequências** | Importação em lote de frequências via arquivo `.xlsx`                  | `POST /importacoes/frequencias`                                                              |
 | **🔧 Manutenção**             | Utilitários de limpeza: deletar cursos/calendários/estudantes em massa | `DELETE /manutencao/cursos` `DELETE /manutencao/calendarios` `DELETE /manutencao/estudantes` |
 | **🏥 Health Check**           | Monitoramento de saúde da API, banco e processamento                   | `GET /health`                                                                                |
+| **🔐 Autenticação**           | Login/logout via Better Auth (sessão por cookie) com role `admin`      | `POST /api/auth/sign-in/email` `POST /api/auth/sign-out` `GET /api/auth/get-session`         |
 | **📖 Documentação**           | Scalar UI interativa gerada automaticamente                            | `GET /docs`                                                                                  |
 
 </details>
@@ -58,9 +59,40 @@
 | 🧪 **Seed**                | [@faker-js/faker](https://fakerjs.dev) (pt_BR)                                                                    | Geração de dados realistas brasileiros                                  |
 | ✅ **Qualidade**           | [ESLint](https://eslint.org) + [Prettier](https://prettier.io)                                                    | Código consistente e sem erros                                          |
 | 🔐 **IDs**                 | [UUID v7](https://github.com/uuidjs/uuid)                                                                         | Identificadores únicos ordenáveis por tempo                             |
+| 🔐 **Auth**                | [Better Auth](https://better-auth.com) 1.6                                                                        | Autenticação com sessão em cookie, roles e proteção CSRF                |
 | 🔄 **Gestão de Processos** | [PM2](https://pm2.io) 7.0                                                                                         | Gerenciamento de processos em produção com auto-restart e logs          |
 
 </div>
+
+---
+
+## 🔐 Autenticação
+
+A API usa [Better Auth](https://better-auth.com) com sessão em cookie httpOnly. A configuração fica em `src/auth.ts` e o handler é montado em `src/plugins/auth.ts`.
+
+**Endpoints** (base `http://localhost:3001/api/auth`):
+
+| Endpoint                  | Método | Descrição                                             |
+| :------------------------ | :----- | :---------------------------------------------------- |
+| `/api/auth/sign-in/email` | `POST` | Login com e-mail e senha (`{ email, password }`)      |
+| `/api/auth/sign-out`      | `POST` | Logout (invalida a sessão)                            |
+| `/api/auth/get-session`   | `GET`  | Retorna a sessão atual (ou `null` se não autenticado) |
+
+**Rotas restritas** — todas as rotas de negócio exigem sessão válida com role `admin` (`src/plugins/auth-guard.ts`). Apenas `/health`, `/docs` e `/api/auth/*` são públicas. Usuários sem sessão recebem `401 UNAUTHORIZED`; sessão válida com role diferente recebe `403 FORBIDDEN`.
+
+**Criar o primeiro admin** (o sign-up público é desabilitado):
+
+```bash
+bun run auth:criar-admin -- <email> <senha> [nome]
+```
+
+**Roles** — hoje existe apenas `admin` (valor padrão do campo `role` na tabela `user`). Novas roles podem ser adicionadas no futuro sem migração: basta ajustar a config em `src/auth.ts` e a lista em `createAuthGuard()` (ex.: `createAuthGuard(['admin', 'coordenador'])`).
+
+**Frontend** — as chamadas de auth devem enviar `credentials: 'include'` e apontar para a API (ex.: `baseURL: 'http://localhost:3001'` no cliente do Better Auth). O CORS já está configurado com `Access-Control-Allow-Credentials`.
+
+**Endpoints nativos bloqueados** — `POST /api/auth/change-password` e `POST /api/auth/update-user` respondem `404` de propósito (`src/plugins/auth.ts`). A troca de senha deve passar por `POST /perfil/senha` (revoga outras sessões) e a edição de perfil por `PUT /perfil` (sanitização + lista fechada de roles).
+
+**Rate limit** (`src/plugins/rate-limiter.ts` + `src/index.ts`): login `POST /api/auth/sign-in/email` e convites `POST /convites/*` (aceitar/reenviar) têm **10/min e 5/min respectivamente**. Como o tráfego chega à API vindo do servidor Next (mesmo host), o bucket é **global** (compartilhado por todos os usuários) — per-IP real só com um reverse proxy (nginx) setando `X-Real-IP`.
 
 ---
 
@@ -69,8 +101,9 @@
 ```plaintext
 same-api/
 ├── src/
+│   ├── auth.ts             # 🔐 Instância do Better Auth (adapter Drizzle, email/senha, roles)
 │   ├── constants/          # Rotas e tags da API
-│   ├── database/           # Schema Drizzle, cliente PostgreSQL e seed
+│   ├── database/           # Schema Drizzle, cliente PostgreSQL, auth-schema e seed
 │   ├── errors/             # Error codes, HTTP status codes e AppError
 │   ├── modules/            # Módulos de negócio (DDD-like)
 │   │   ├── calendario/     #   📅 CRUD de calendários
@@ -83,12 +116,13 @@ same-api/
 │   │   ├── manutencao/     #   🔧 Utilitários de manutenção
 │   │   ├── matricula/      #   📝 CRUD de matrículas
 │   │   └── ...
-│   ├── plugins/            # Plugins Elysia (rate-limit, DB guard, error handler)
+│   ├── plugins/            # Plugins Elysia (auth, auth-guard, rate-limit, DB guard, error handler)
 │   ├── test-utils/         # Helpers compartilhados de teste (silêncio de console)
 │   ├── validation/         # Schemas Drizzle-TypeBox, sanitize, validadores
 │   └── utils/              # Utilitários (batch-insert, check-package-manager)
 ├── scripts/                # Scripts auxiliares
 │   ├── check-package-manager.js  # Verificação do gerenciador de pacotes
+│   ├── criar-admin.ts      #   🔐 Cria o primeiro usuário admin do Better Auth
 │   ├── pm2-setup.sh        #   Deploy completo: verifica ferramentas, .env, build e start
 │   ├── update.sh           #   Atualização: git pull, deps, db:push, build e restart
 │   └── uninstall.sh        #   Remove app do PM2 e limpa artefatos de produção
@@ -264,6 +298,15 @@ cp .env.example .env
 Edite o arquivo `.env` com suas configurações:
 
 ```env
+# Segredo do Better Auth (mínimo 32 caracteres) — gere com: openssl rand -base64 32
+BETTER_AUTH_SECRET=coloque_um_segredo_aleatorio_com_pelo_menos_32_caracteres
+
+# Origens confiáveis do frontend (proteção CSRF), separadas por vírgula
+BETTER_AUTH_TRUSTED_ORIGINS=http://localhost:3000
+
+# URL pública da API (cookies e redirects do Better Auth)
+BETTER_AUTH_URL=http://localhost:3001
+
 # String de conexão com o banco de dados PostgreSQL
 DATABASE_URL=postgresql://postgres:senha@localhost:5432/same
 
@@ -279,18 +322,24 @@ MAX_FILE_SIZE_MB=50
 
 #### 📋 Referência das variáveis
 
-| Variável           | Obrigatória | Padrão        | Descrição                                                                                                      |
-| ------------------ | ----------- | ------------- | -------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`     | ✅ Sim      | —             | String de conexão com o PostgreSQL (`postgresql://usuario:senha@host:porta/banco`). A API **não sobe sem ela** |
-| `PORT`             | ❌ Não      | `3001`        | Porta em que a API escuta (validada em `src/env.ts`)                                                           |
-| `NODE_ENV`         | ✅ Sim      | `development` | Ambiente de execução: `development`, `production` ou `test`                                                    |
-| `MAX_FILE_SIZE_MB` | ❌ Não      | `50`          | Limite máximo do arquivo de importação (1–200 MB)                                                              |
+| Variável                      | Obrigatória | Padrão                  | Descrição                                                                                                      |
+| ----------------------------- | ----------- | ----------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                | ✅ Sim      | —                       | String de conexão com o PostgreSQL (`postgresql://usuario:senha@host:porta/banco`). A API **não sobe sem ela** |
+| `NODE_ENV`                    | ✅ Sim      | `development`           | Ambiente de execução: `development`, `production` ou `test`                                                    |
+| `BETTER_AUTH_SECRET`          | ✅ Sim      | —                       | Segredo usado para assinar sessões e tokens (mínimo 32 caracteres). Gere com `openssl rand -base64 32`         |
+| `PORT`                        | ❌ Não      | `3001`                  | Porta em que a API escuta (validada em `src/env.ts`)                                                           |
+| `MAX_FILE_SIZE_MB`            | ❌ Não      | `50`                    | Limite máximo do arquivo de importação (1–200 MB)                                                              |
+| `BETTER_AUTH_URL`             | ❌ Não      | `http://localhost:3001` | URL pública da API, usada pelo Better Auth para cookies e redirects                                            |
+| `BETTER_AUTH_TRUSTED_ORIGINS` | ❌ Não      | `http://localhost:3000` | Origens do frontend permitidas (CSRF), separadas por vírgula                                                   |
 
 #### 🏭 Comportamento em produção (PM2)
 
 No deploy com PM2 (`ecosystem.config.js`), `PORT` (`8081`) e `NODE_ENV` (`production`) são **injetados pelo PM2** e sobrescrevem os valores do `.env`. As variáveis **manuais** que você precisa configurar à mão no servidor são:
 
 - **`DATABASE_URL`** — obrigatória; ajuste para a string de conexão real do banco de produção;
+- **`BETTER_AUTH_SECRET`** — obrigatória; gere um valor único e estável (não reutilize o do desenvolvimento);
+- **`BETTER_AUTH_URL`** — URL pública de produção da API (usada nos cookies/redirects de autenticação);
+- **`BETTER_AUTH_TRUSTED_ORIGINS`** — origem pública do frontend de produção;
 - **`MAX_FILE_SIZE_MB`** — aumente se for importar planilhas grandes (o padrão é 50 MB; o máximo aceito é 200 MB).
 
 > ℹ️ O Bun lê o `.env` automaticamente, mas **não sobrescreve** variáveis já definidas no ambiente — por isso a injeção do PM2 vence o `.env`.

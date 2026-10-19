@@ -6,6 +6,8 @@ import { ErrorCode } from '@/errors/error-codes'
 import { HttpStatusCode } from '@/errors/http-status-codes'
 import { isProcessing } from '@/modules/health/processing'
 
+import { isPublicRoute } from './public-routes'
+
 const HEALTH_CHECK_INTERVAL_MS = 5_000
 
 type DbStatus = 'healthy' | 'unhealthy' | 'unknown'
@@ -30,8 +32,10 @@ async function checkDb(): Promise<DbStatus> {
   return cachedStatus
 }
 
-// Rotas que permanecem acessíveis mesmo durante processamento ou DB offline
-const ROTAS_PUBLICAS = ['/docs', '/health']
+// Rotas que permanecem acessíveis mesmo durante processamento ou DB offline.
+// O matching é por segmento (`isPublicRoute`): /health-admin ou /docs-interno
+// NÃO são liberados por começarem com o texto de uma rota pública.
+const ROTAS_PUBLICAS = ['/api/auth', '/docs', '/health']
 
 export function createDbGuard() {
   return (app: Elysia) =>
@@ -39,7 +43,7 @@ export function createDbGuard() {
       const pathname = new URL(request.url).pathname
 
       // Sempre permite /health e /docs
-      if (ROTAS_PUBLICAS.some((rota) => pathname.startsWith(rota))) {
+      if (isPublicRoute(pathname, ROTAS_PUBLICAS)) {
         return undefined
       }
 

@@ -10,8 +10,14 @@ const ORIGENS_PERMITIDAS = [
   'http://127.0.0.1:3001',
 ]
 
-function createApp() {
-  return new Elysia().use(setupCors).get('/teste', () => ({ ok: true }))
+function createApp(origensPermitidas?: readonly string[]) {
+  const app = new Elysia()
+  if (origensPermitidas) {
+    return app
+      .use((instance) => setupCors(instance, { origensPermitidas }))
+      .get('/teste', () => ({ ok: true }))
+  }
+  return app.use(setupCors).get('/teste', () => ({ ok: true }))
 }
 
 async function handleRequest(
@@ -82,5 +88,39 @@ describe('setupCors - headers em requisições normais', () => {
     expect(headers.get('Access-Control-Allow-Headers')).toBe(
       'Content-Type, Authorization, X-Requested-With',
     )
+  })
+
+  it('deve enviar Vary: Origin mesmo para origem não permitida', async () => {
+    const { headers } = await handleRequest('https://evil.com')
+
+    expect(headers.get('Vary')).toBe('Origin')
+    expect(headers.get('Access-Control-Allow-Origin')).toBeNull()
+  })
+})
+
+describe('setupCors - origens configuráveis (BETTER_AUTH_TRUSTED_ORIGINS)', () => {
+  it('deve refletir origem de produção passada na configuração', async () => {
+    const app = createApp(['https://app.same.producao.com'])
+    const response = await app.handle(
+      new Request('http://localhost/teste', {
+        headers: { origin: 'https://app.same.producao.com' },
+      }),
+    )
+
+    expect(response.headers.get('Access-Control-Allow-Origin')).toBe(
+      'https://app.same.producao.com',
+    )
+  })
+
+  it('não deve refletir origem fora da lista configurada', async () => {
+    const app = createApp(['https://app.same.producao.com'])
+    const response = await app.handle(
+      new Request('http://localhost/teste', {
+        headers: { origin: 'https://outro.com' },
+      }),
+    )
+
+    expect(response.headers.get('Access-Control-Allow-Origin')).toBeNull()
+    expect(response.headers.get('Vary')).toBe('Origin')
   })
 })

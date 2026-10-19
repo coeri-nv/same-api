@@ -7,6 +7,7 @@ import {
   estudante as estudanteTable,
   frequencia as frequenciaTable,
   matricula as matriculaTable,
+  user as userTable,
 } from '@/database/schema'
 
 // ---------------------------------------------------------------------------
@@ -494,6 +495,117 @@ export const matriculaUpdateSchema = T.Omit(_matriculaUpdate, [
   'createdAt',
   'updatedAt',
   'ultimaModificacaoStatus',
+])
+
+// ---------------------------------------------------------------------------
+// Usuário
+// ---------------------------------------------------------------------------
+// O id da tabela de auth é text (o Better Auth gera ids próprios), mas no SAME
+// os usuários são criados com UUID — mantém o formato uuid nas respostas.
+
+export const usuarioSelectSchema = createSelectSchema(userTable, {
+  ...ID,
+  email: T.String({
+    description: 'Email do usuário',
+    examples: ['admin@example.com'],
+  }),
+  emailVerified: T.Boolean({
+    description: 'Indica se o email foi verificado',
+    examples: [true],
+  }),
+  image: T.Union([
+    T.String({ description: 'URL da imagem de perfil', examples: ['https://...'] }),
+    T.Null(),
+  ]),
+  name: T.String({ description: 'Nome do usuário', examples: ['Administrador SAME'] }),
+  role: T.String({ description: 'Role do usuário', examples: ['admin'] }),
+  ...TIMESTAMPS_SELECT,
+})
+
+const _usuarioInsert = createInsertSchema(userTable, {
+  email: T.String({
+    description: 'Email único do usuário',
+    examples: ['admin@example.com'],
+    maxLength: 255,
+  }),
+  image: T.Optional(
+    T.Union([
+      T.String({
+        description: 'URL da imagem de perfil',
+        examples: ['https://...'],
+        maxLength: 500,
+      }),
+      T.Null(),
+    ]),
+  ),
+  name: T.String({
+    description: 'Nome do usuário',
+    examples: ['Administrador SAME'],
+    maxLength: 255,
+    minLength: 1,
+  }),
+  // Lista fechada: hoje existe apenas 'admin'. Novas roles entram aqui (e em
+  // src/auth.ts + createAuthGuard) — evita roles arbitrárias via API.
+  role: T.Optional(
+    T.Union([T.Literal('admin')], {
+      description: 'Role do usuário (padrão: admin)',
+      examples: ['admin'],
+    }),
+  ),
+})
+
+export const usuarioInsertSchema = T.Composite([
+  T.Omit(_usuarioInsert, ['id', 'createdAt', 'emailVerified', 'updatedAt']),
+  T.Object({
+    password: T.String({
+      description: 'Senha do usuário (mínimo 8 caracteres)',
+      examples: ['senha-segura-123'],
+      maxLength: 128,
+      minLength: 8,
+    }),
+  }),
+])
+
+const _usuarioUpdate = createUpdateSchema(userTable, {
+  email: T.Optional(
+    T.String({
+      description: 'Novo email do usuário',
+      examples: ['novo@example.com'],
+      maxLength: 255,
+    }),
+  ),
+  image: T.Optional(
+    T.Union([
+      T.String({
+        description: 'Nova URL da imagem de perfil',
+        examples: ['https://...'],
+        maxLength: 500,
+      }),
+      T.Null(),
+    ]),
+  ),
+  name: T.Optional(
+    T.String({
+      description: 'Novo nome do usuário',
+      examples: ['Administrador'],
+      maxLength: 255,
+      minLength: 1,
+    }),
+  ),
+  // Lista fechada — mesma regra do insert (ver acima).
+  role: T.Optional(
+    T.Union([T.Literal('admin')], {
+      description: 'Nova role do usuário',
+      examples: ['admin'],
+    }),
+  ),
+})
+
+export const usuarioUpdateSchema = T.Omit(_usuarioUpdate, [
+  'id',
+  'createdAt',
+  'emailVerified',
+  'updatedAt',
 ])
 
 // ---------------------------------------------------------------------------

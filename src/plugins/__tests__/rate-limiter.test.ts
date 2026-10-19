@@ -4,6 +4,11 @@ import { Elysia } from 'elysia'
 import { setupErrorHandler } from '../error-handler'
 import { createRateLimiter, type RateLimiterRules } from '../rate-limiter'
 
+/** Tipo estrutural mínimo — os testes só usam app.handle() de instâncias Elysia. */
+interface ElysiaLike {
+  handle: (request: Request) => Promise<Response>
+}
+
 function createApp(rules: RateLimiterRules) {
   return new Elysia()
     .use(setupErrorHandler)
@@ -16,7 +21,7 @@ function createApp(rules: RateLimiterRules) {
 }
 
 async function handle(
-  app: ReturnType<typeof createApp>,
+  app: ElysiaLike,
   path: string,
   init?: RequestInit,
 ): Promise<{ body: Record<string, unknown>; status: number }> {
@@ -161,12 +166,73 @@ describe('createRateLimiter - path com wildcard (*)', () => {
   })
 })
 
-describe('createRateLimiter - IPs diferentes são rastreados separadamente', () => {
+describe('createRateLimiter - regras de convites (exata + curinga)', () => {
+  const rules: RateLimiterRules = {
+    POST: {
+      '/convites/*': { max: 2, window: 60_000 },
+    },
+  }
+
+  function createConvitesApp() {
+    return new Elysia()
+      .use(setupErrorHandler)
+      .use(createRateLimiter(rules))
+      .post('/convites', () => ({ created: true }))
+      .post('/convites/aceitar', () => ({ aceito: true }))
+      .post('/convites/:id/reenviar', () => ({ reenviado: true }))
+  }
+
+  it('deve aplicar a regra exata de /convites/aceitar', async () => {
+    const app = createConvitesApp()
+
+    await handle(app, '/convites/aceitar', { method: 'POST' })
+    await handle(app, '/convites/aceitar', { method: 'POST' })
+
+    const res3 = await handle(app, '/convites/aceitar', { method: 'POST' })
+    expect(res3.status).toBe(429)
+  })
+
+  it('deve aplicar a regra curinga a /convites/:id/reenviar', async () => {
+    const app = createConvitesApp()
+    const caminho = '/convites/019d8373-96d0-7482-9838-a51b00466400/reenviar'
+
+    await handle(app, caminho, { method: 'POST' })
+    await handle(app, caminho, { method: 'POST' })
+
+    const res3 = await handle(app, caminho, { method: 'POST' })
+    expect(res3.status).toBe(429)
+  })
+
+  it('não deve limitar POST /convites (criação) — fora do curinga', async () => {
+    const app = createConvitesApp()
+
+    for (let i = 0; i < 5; i++) {
+      const res = await handle(app, '/convites', { method: 'POST' })
+      expect(res.status).toBe(200)
+    }
+  })
+})
+
+/** Simula a conexão vinda de um socket com o IP informado (como o Bun faz em
+ * requisições reais via request.server.requestIP). */
+function requestComSocket(
+  url: string,
+  address: string,
+  headers: Record<string, string> = {},
+): Request {
+  const request = new Request(url, { headers })
+  Object.defineProperty(request, 'server', {
+    value: { requestIP: () => ({ address, family: 'IPv4', port: 0 }) },
+  })
+  return request
+}
+
+describe('createRateLimiter - identificação do IP (resistente a spoofing)', () => {
   const rules: RateLimiterRules = {
     '*': { max: 1, window: 60_000 },
   }
 
-  it('deve permitir que IPs diferentes excedam o limite individualmente', async () => {
+  it('deve ignorar x-forwarded-for de clientes diretos (mesmo bucket)', async () => {
     const app = createApp(rules)
 
     const res1 = await handle(app, '/api/data', {
@@ -174,23 +240,67 @@ describe('createRateLimiter - IPs diferentes são rastreados separadamente', () 
     })
     expect(res1.status).toBe(200)
 
+    // Header rotativo NÃO cria bucket novo: cliente direto não é proxy confiável
     const res2 = await handle(app, '/api/data', {
       headers: { 'x-forwarded-for': '192.168.1.2' },
     })
+    expect(res2.status).toBe(429)
+  })
+
+  it('deve usar o IP do socket quando disponível (independente do header)', async () => {
+    const app = createApp(rules)
+
+    const res1 = await app.handle(requestComSocket('http://localhost/api/data', '203.0.113.1'))
+    expect(res1.status).toBe(200)
+
+    const res2 = await app.handle(requestComSocket('http://localhost/api/data', '203.0.113.2'))
     expect(res2.status).toBe(200)
   })
 
-  it('deve bloquear o mesmo IP após exceder o limite', async () => {
+  it('deve bloquear o mesmo IP de socket ao exceder o limite', async () => {
     const app = createApp(rules)
 
-    await handle(app, '/api/data', {
-      headers: { 'x-forwarded-for': '10.0.0.1' },
-    })
+    await app.handle(requestComSocket('http://localhost/api/data', '10.0.0.5'))
 
-    const res = await handle(app, '/api/data', {
-      headers: { 'x-forwarded-for': '10.0.0.1' },
-    })
+    const res = await app.handle(requestComSocket('http://localhost/api/data', '10.0.0.5'))
     expect(res.status).toBe(429)
+  })
+
+  it('deve confiar no x-forwarded-for apenas vindo de proxy de confiança (loopback)', async () => {
+    const app = createApp(rules)
+
+    const res1 = await app.handle(
+      requestComSocket('http://localhost/api/data', '127.0.0.1', {
+        'x-forwarded-for': '203.0.113.9',
+      }),
+    )
+    expect(res1.status).toBe(200)
+
+    const res2 = await app.handle(
+      requestComSocket('http://localhost/api/data', '127.0.0.1', {
+        'x-forwarded-for': '203.0.113.10',
+      }),
+    )
+    expect(res2.status).toBe(200)
+  })
+
+  it('deve ignorar x-forwarded-for inválido mesmo vindo de proxy de confiança', async () => {
+    const app = createApp(rules)
+
+    const res1 = await app.handle(
+      requestComSocket('http://localhost/api/data', '127.0.0.1', {
+        'x-forwarded-for': 'nao-e-um-ip',
+      }),
+    )
+    expect(res1.status).toBe(200)
+
+    // Sem IP válido no header, cai no IP do socket → mesmo bucket → 429
+    const res2 = await app.handle(
+      requestComSocket('http://localhost/api/data', '127.0.0.1', {
+        'x-forwarded-for': 'tambem-invalido',
+      }),
+    )
+    expect(res2.status).toBe(429)
   })
 })
 

@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'bun:test'
+import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
 
 import { silenciarConsole } from '@/test-utils/silence-console'
@@ -14,11 +15,17 @@ import { silenciarConsole } from '@/test-utils/silence-console'
 silenciarConsole()
 
 type EnvShape = {
+  BETTER_AUTH_SECRET: string
+  BETTER_AUTH_TRUSTED_ORIGINS: string[]
+  BETTER_AUTH_URL: string
   DATABASE_URL: string
+  DISABLE_AUTH: boolean
   MAX_FILE_SIZE_MB: number
   NODE_ENV: 'development' | 'production' | 'test'
   PORT: number
 }
+
+const SECRET_VALIDO = 'x'.repeat(32)
 
 const envOriginal = { ...process.env }
 const exitOriginal = process.exit
@@ -74,6 +81,7 @@ describe('env - configuração válida', () => {
   it('deve aplicar os valores padrão de PORT e MAX_FILE_SIZE_MB', async () => {
     aplicarEnv(
       {
+        BETTER_AUTH_SECRET: SECRET_VALIDO,
         DATABASE_URL: 'postgresql://user:pass@localhost:5432/same',
         NODE_ENV: 'test',
       },
@@ -92,7 +100,10 @@ describe('env - configuração válida', () => {
 
   it('deve usar os valores explícitos do ambiente', async () => {
     aplicarEnv({
+      BETTER_AUTH_SECRET: SECRET_VALIDO,
       DATABASE_URL: 'postgresql://user:pass@localhost:5432/same',
+      // produção exige autenticação habilitada (ver trava em env.ts)
+      DISABLE_AUTH: 'false',
       MAX_FILE_SIZE_MB: '10',
       NODE_ENV: 'production',
       PORT: '8080',
@@ -107,9 +118,38 @@ describe('env - configuração válida', () => {
     })
   })
 
+  it('deve desabilitar a autenticação apenas com DISABLE_AUTH=true', async () => {
+    aplicarEnv({
+      BETTER_AUTH_SECRET: SECRET_VALIDO,
+      DATABASE_URL: 'postgresql://user:pass@localhost:5432/same',
+      DISABLE_AUTH: 'true',
+      NODE_ENV: 'test',
+    })
+
+    const env = await importarEnv('disable-auth-true')
+
+    expect(env).toMatchObject({ DISABLE_AUTH: true })
+  })
+
+  it('deve manter a autenticação habilitada por padrão (DISABLE_AUTH ausente)', async () => {
+    aplicarEnv(
+      {
+        BETTER_AUTH_SECRET: SECRET_VALIDO,
+        DATABASE_URL: 'postgresql://user:pass@localhost:5432/same',
+        NODE_ENV: 'test',
+      },
+      ['DISABLE_AUTH'],
+    )
+
+    const env = await importarEnv('disable-auth-padrao')
+
+    expect(env).toMatchObject({ DISABLE_AUTH: false })
+  })
+
   it('deve aceitar decimal em MAX_FILE_SIZE_MB', async () => {
     aplicarEnv(
       {
+        BETTER_AUTH_SECRET: SECRET_VALIDO,
         DATABASE_URL: 'postgresql://user:pass@localhost:5432/same',
         MAX_FILE_SIZE_MB: '10.5',
         NODE_ENV: 'test',
@@ -159,6 +199,22 @@ describe('env - configuração inválida', () => {
     expect(exitCodes).toEqual([1])
   })
 
+  it('deve encerrar o processo quando DISABLE_AUTH tem valor inválido', async () => {
+    aplicarEnv({
+      DATABASE_URL: 'postgresql://user:pass@localhost:5432/same',
+      DISABLE_AUTH: 'sim',
+      NODE_ENV: 'test',
+    })
+
+    const error = await capturarErro(importarEnv('disable-auth-invalido'))
+
+    expect(error).toBeInstanceOf(z.ZodError)
+    expect((error as z.ZodError).issues.map((issue) => issue.path.join('.'))).toContain(
+      'DISABLE_AUTH',
+    )
+    expect(exitCodes).toEqual([1])
+  })
+
   it('deve encerrar o processo quando MAX_FILE_SIZE_MB excede o máximo', async () => {
     aplicarEnv({
       DATABASE_URL: 'postgresql://user:pass@localhost:5432/same',
@@ -185,5 +241,79 @@ describe('env - configuração inválida', () => {
     expect(error).toBeInstanceOf(z.ZodError)
     expect((error as z.ZodError).issues.map((issue) => issue.code)).toContain('invalid_type')
     expect(exitCodes).toEqual([1])
+  })
+})
+
+describe('env - DISABLE_AUTH em produção', () => {
+  it('deve encerrar o processo quando DISABLE_AUTH=true em produção', async () => {
+    aplicarEnv({
+      BETTER_AUTH_SECRET: SECRET_VALIDO,
+      DATABASE_URL: 'postgresql://user:pass@localhost:5432/same',
+      DISABLE_AUTH: 'true',
+      NODE_ENV: 'production',
+    })
+
+    const error = await capturarErro(importarEnv('prod-disable-auth-true'))
+
+    expect(error).toBeInstanceOf(z.ZodError)
+    expect((error as z.ZodError).issues.map((issue) => issue.path.join('.'))).toContain(
+      'DISABLE_AUTH',
+    )
+    expect((error as z.ZodError).issues.map((issue) => issue.message).join(' ')).toContain(
+      'NODE_ENV=production',
+    )
+    expect(exitCodes).toEqual([1])
+  })
+
+  it('deve aceitar DISABLE_AUTH=false em produção', async () => {
+    aplicarEnv({
+      BETTER_AUTH_SECRET: SECRET_VALIDO,
+      DATABASE_URL: 'postgresql://user:pass@localhost:5432/same',
+      DISABLE_AUTH: 'false',
+      NODE_ENV: 'production',
+    })
+
+    const env = await importarEnv('prod-disable-auth-false')
+
+    expect(env).toMatchObject({ DISABLE_AUTH: false, NODE_ENV: 'production' })
+    expect(exitCodes).toEqual([])
+  })
+
+  // Cobre o start de verdade: o processo real (bun src/index.ts) precisa
+  // encerrar antes de abrir a porta, sem log de "Servidor iniciado".
+  it('não deve iniciar o servidor com DISABLE_AUTH=true em produção', async () => {
+    // de src/__tests__/ para a raiz do projeto
+    const projectRoot = fileURLToPath(new URL('../../', import.meta.url))
+
+    const processo = Bun.spawn([process.execPath, 'src/index.ts'], {
+      cwd: projectRoot,
+      env: {
+        ...process.env,
+        BETTER_AUTH_SECRET: SECRET_VALIDO,
+        BETTER_AUTH_TRUSTED_ORIGINS: 'http://localhost:3000',
+        BETTER_AUTH_URL: 'http://localhost:3001',
+        DATABASE_URL: 'postgresql://user:pass@localhost:5432/same',
+        DISABLE_AUTH: 'true',
+        NODE_ENV: 'production',
+        PORT: '3999',
+      },
+      stderr: 'pipe',
+      stdout: 'pipe',
+    })
+
+    // Se a trava faltar, o servidor sobe e ficaria escutando para sempre.
+    const timeout = setTimeout(() => processo.kill(), 15_000)
+    const exitCode = await processo.exited
+    clearTimeout(timeout)
+
+    const [stdout, stderr] = await Promise.all([
+      new Response(processo.stdout).text(),
+      new Response(processo.stderr).text(),
+    ])
+
+    expect(exitCode).toBe(1)
+    expect(stderr).toContain('DISABLE_AUTH')
+    expect(stderr).toContain('NODE_ENV=production')
+    expect(stdout).not.toContain('Servidor iniciado')
   })
 })

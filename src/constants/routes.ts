@@ -1,5 +1,6 @@
 export const ROUTES = {
   calendario: '/calendarios',
+  convite: '/convites',
   curso: '/cursos',
   docs: '/docs',
   estudante: '/estudantes',
@@ -9,4 +10,6 @@ export const ROUTES = {
   importacaoMatricula: '/importacoes/matriculas',
   manutencao: '/manutencao',
   matricula: '/matriculas',
+  perfil: '/perfil',
+  usuario: '/usuarios',
 } as const

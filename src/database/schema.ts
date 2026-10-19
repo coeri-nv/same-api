@@ -6,12 +6,70 @@ import {
   integer,
   pgTable,
   smallint,
+  text,
   timestamp,
   uniqueIndex,
   uuid,
   varchar,
 } from 'drizzle-orm/pg-core'
 import { v7 as uuidv7 } from 'uuid'
+
+import {
+  account,
+  accountRelations,
+  session,
+  sessionRelations,
+  user,
+  userRelations,
+  verification,
+} from './auth-schema'
+
+export { account, accountRelations, session, sessionRelations, user, userRelations, verification }
+
+export const convite = pgTable('convite', {
+  createdAt: timestamp('created_at', {
+    mode: 'date',
+    withTimezone: true,
+  })
+    .defaultNow()
+    .notNull(),
+
+  criadoPorId: text('criado_por_id')
+    .notNull()
+    .references(() => user.id, {
+      onDelete: 'cascade',
+    }),
+
+  email: varchar('email', { length: 255 }).notNull(),
+
+  expiresAt: timestamp('expires_at', {
+    mode: 'date',
+    withTimezone: true,
+  }).notNull(),
+
+  id: uuid('id')
+    .$defaultFn(() => uuidv7())
+    .primaryKey(),
+
+  nome: varchar('nome', { length: 255 }),
+
+  // Apenas o hash SHA-256 do token é armazenado — o token cru nunca vai ao banco
+  tokenHash: text('token_hash').notNull(),
+
+  updatedAt: timestamp('updated_at', {
+    mode: 'date',
+    withTimezone: true,
+  })
+    .defaultNow()
+    .notNull(),
+
+  usado: boolean('usado').default(false).notNull(),
+
+  usadoEm: timestamp('usado_em', {
+    mode: 'date',
+    withTimezone: true,
+  }),
+})
 
 export const estudante = pgTable('estudante', {
   celular: varchar('celular', { length: 20 }),
@@ -177,6 +235,13 @@ export const matricula = pgTable(
   ],
 )
 
+export const conviteRelations = relations(convite, ({ one }) => ({
+  criadoPor: one(user, {
+    fields: [convite.criadoPorId],
+    references: [user.id],
+  }),
+}))
+
 export const estudanteRelations = relations(estudante, ({ many }) => ({
   matriculas: many(matricula),
 }))
@@ -285,7 +350,11 @@ export const frequenciaRelations = relations(frequencia, ({ one }) => ({
 }))
 
 export const table = {
+  account,
+  accountRelations,
   calendario,
+  convite,
+  conviteRelations,
   curso,
   cursoRelations,
   estudante,
@@ -294,6 +363,11 @@ export const table = {
   frequenciaRelations,
   matricula,
   matriculaRelations,
+  session,
+  sessionRelations,
+  user,
+  userRelations,
+  verification,
 } as const
 
 export type Table = typeof table

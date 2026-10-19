@@ -1,5 +1,6 @@
 export const TAGS = {
   calendario: ['Calendário Acadêmico'],
+  convite: ['Convites'],
   curso: ['Cursos'],
   estudante: ['Estudantes'],
   frequencia: ['Frequências'],
@@ -7,4 +8,6 @@ export const TAGS = {
   importacaoMatricula: ['Importação de Matrículas'],
   manutencao: ['Manutenção'],
   matricula: ['Matrículas'],
+  perfil: ['Perfil'],
+  usuario: ['Usuários'],
 } satisfies Record<string, string[]>
