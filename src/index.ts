@@ -158,5 +158,9 @@ ${
   env.DISABLE_AUTH
     ? '\x1b[31m\x1b[1m\n⚠️  AUTENTICAÇÃO DESABILITADA (DISABLE_AUTH=true) — todas as rotas passam sem sessão\x1b[0m\n'
     : ''
+}${
+  dbStatus !== 'Conectado'
+    ? '\x1b[31m\x1b[1m\n⚠️  BANCO DE DADOS INDISPONÍVEL — o servidor está rodando, mas a API não funcionará até que o banco volte\x1b[0m\n'
+    : ''
 }
 `)

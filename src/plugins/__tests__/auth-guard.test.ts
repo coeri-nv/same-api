@@ -91,6 +91,47 @@ describe('createAuthGuard - matching de rota pública por segmento', () => {
   )
 })
 
+describe('createAuthGuard - banco indisponível ao resolver a sessão', () => {
+  it('deve traduzir a falha do driver em 503 DATABASE_UNAVAILABLE', async () => {
+    // Formato real: Drizzle embrulha o erro do pg (code ECONNREFUSED) em
+    // DrizzleQueryError; o Better Auth repassa esse erro para o getSession.
+    const erroDoDriver = Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:5432'), {
+      code: 'ECONNREFUSED',
+    })
+    mockGetSession.mockImplementation(() => {
+      throw new Error('Failed query: select "session".* from "session"', { cause: erroDoDriver })
+    })
+
+    const app = createApp(undefined, { disableAuth: false })
+    const { body, status } = await handle(app, '/cursos')
+
+    expect(status).toBe(503)
+    expect(body).toEqual({
+      error: {
+        code: 'DATABASE_UNAVAILABLE',
+        details: null,
+        message: 'Banco de dados indisponível. Tente novamente em instantes.',
+        statusCode: 503,
+      },
+      success: false,
+    })
+  })
+
+  it('deve manter o erro original quando a falha não é de conexão', async () => {
+    mockGetSession.mockImplementation(() => {
+      throw Object.assign(new Error('duplicate key value violates unique constraint'), {
+        code: '23505',
+      })
+    })
+
+    const app = createApp(undefined, { disableAuth: false })
+    const { body, status } = await handle(app, '/cursos')
+
+    expect(status).toBe(500)
+    expect(body).toMatchObject({ error: { code: 'INTERNAL_ERROR' }, success: false })
+  })
+})
+
 describe('createAuthGuard - sem sessão', () => {
   it('deve retornar 401 UNAUTHORIZED com a estrutura de erro padrão', async () => {
     mockGetSession.mockImplementation(() => null)

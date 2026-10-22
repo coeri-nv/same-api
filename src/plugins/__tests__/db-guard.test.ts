@@ -27,6 +27,7 @@ function createApp() {
     .get('/docs-interno', () => ({ interno: true }))
     .get('/success', () => ({ data: 'ok', success: true }))
     .get('/api/data', () => ({ data: 'test' }))
+    .get('/api/auth/get-session', () => ({ session: null }))
 }
 
 afterEach(() => {
@@ -104,6 +105,19 @@ describe('createDbGuard - DB indisponível bloqueia rotas não públicas', () =>
 
   it('deve retornar 503 também para /success', async () => {
     const { body, status } = await handle('/success')
+
+    expect(status).toBe(503)
+    expect(body).toMatchObject({
+      error: {
+        code: 'DATABASE_UNAVAILABLE',
+        statusCode: 503,
+      },
+      success: false,
+    })
+  })
+
+  it('deve retornar 503 também para /api/auth/* (login e sessão dependem do banco)', async () => {
+    const { body, status } = await handle('/api/auth/get-session')
 
     expect(status).toBe(503)
     expect(body).toMatchObject({

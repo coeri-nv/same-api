@@ -1,10 +1,12 @@
 import { Elysia } from 'elysia'
 
 import { auth } from '@/auth'
+import { isDatabaseUnavailable } from '@/database/errors'
 import { AppError } from '@/errors/AppError'
 import { ErrorCode } from '@/errors/error-codes'
 import { HttpStatusCode } from '@/errors/http-status-codes'
 
+import { markDbUnhealthy } from './db-guard'
 import { isPublicRoute } from './public-routes'
 
 // Rotas que não exigem autenticação.
@@ -37,6 +39,14 @@ type SessaoResolvida = NonNullable<Awaited<ReturnType<typeof auth.api.getSession
  *   rotas que dependem da identidade (ex.: `/perfil`) continuam funcionando
  *   para quem estiver logado.
  *
+ * Banco fora do ar: a checagem do DbGuard é cacheada por 5s, então uma queda
+ * pode acontecer entre a checagem e a leitura da sessão. Nesse caso o Better
+ * Auth loga `INTERNAL_SERVER_ERROR` com a stack inteira do driver e a resposta
+ * vira um 500 genérico — enganoso, porque a requisição não estava errada, o
+ * banco é que não estava atendendo. Aqui o erro é traduzido para o 503 padrão
+ * (`DATABASE_UNAVAILABLE`) e o cache de saúde é invalidado, para que as
+ * próximas requisições sejam bloqueadas na hora em vez de estourar de novo.
+ *
  * `as: 'global'` + `name` garantem que o plugin seja montado uma única vez,
  * mesmo sendo usado pelo guard e pelos módulos de rota.
  */
@@ -49,7 +59,23 @@ export const authContext = new Elysia({ name: 'auth-context' }).resolve(
       return { session: null, user: null }
     }
 
-    const sessao = await auth.api.getSession({ headers: request.headers })
+    let sessao: null | SessaoResolvida
+    try {
+      sessao = await auth.api.getSession({ headers: request.headers })
+    } catch (error) {
+      if (!isDatabaseUnavailable(error)) {
+        throw error
+      }
+
+      markDbUnhealthy()
+
+      throw new AppError(
+        ErrorCode.DATABASE_UNAVAILABLE,
+        'Banco de dados indisponível. Tente novamente em instantes.',
+        HttpStatusCode.SERVICE_UNAVAILABLE,
+        null,
+      )
+    }
 
     return {
       session: sessao?.session ?? null,
