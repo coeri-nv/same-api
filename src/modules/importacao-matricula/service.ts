@@ -26,6 +26,13 @@ import {
 } from './errors'
 
 // ---------------------------------------------------------------------------
+// Constantes
+// ---------------------------------------------------------------------------
+
+/** Limite da coluna de texto livre usada em tcc/estagio/atividade_complementar. */
+const STATUS_MAX_LENGTH = 255
+
+// ---------------------------------------------------------------------------
 // Tipos
 // ---------------------------------------------------------------------------
 
@@ -38,20 +45,20 @@ interface CursoCache {
 }
 
 interface DadosLinha {
-  atividadeComplementar: boolean
+  atividadeComplementar: null | string
   celular: null | string
   codigoMatricula: string
   dataIngresso: string
   dataProvavelConclusao: string
   email: string
-  estagio: boolean
+  estagio: null | string
   integralizacaoPorcentagemDisciplinas: number
   nome: string
   nomeSocial: null | string
   periodoAtual: number
   periodoEntrada: string
   situacao: string
-  tcc: boolean
+  tcc: null | string
   ultimaModificacaoStatus: Date | null
 }
 
@@ -334,17 +341,15 @@ export abstract class ImportacaoMatriculaService {
       throw new Error(`Data provável de conclusão inválida ou vazia: "${rawDataConclusao}"`)
     }
 
-    // Booleanos
-    const toBoolean = (val: unknown): boolean => {
-      const str = this.cellToString(val)
-      if (!str) return false
-      const v = str.toLowerCase().trim()
-      return ['1', 's', 'sim', 'true', 'y', 'yes'].includes(v)
-    }
-
-    const atividadeComplementar = toBoolean(row.atividade_complementar)
-    const estagio = toBoolean(row.estagio)
-    const tcc = toBoolean(row.tcc)
+    // Acompanhamento de TCC, estágio e atividades complementares — texto livre
+    // vindo da planilha (ex.: "Aprovado por Nota", "Em curso", "Concluído").
+    // Não há vocabulário fixo: o valor é preservado como veio; célula vazia vira null.
+    const atividadeComplementar = this.statusText(
+      row.atividade_complementar,
+      'atividade complementar',
+    )
+    const estagio = this.statusText(row.estagio, 'estágio')
+    const tcc = this.statusText(row.tcc, 'TCC')
 
     // Integralização — aceita tanto número quanto string
     const rawIntegralizacao = this.cellToString(row.integralizacao_porcentagem_disciplinas)
@@ -546,5 +551,22 @@ export abstract class ImportacaoMatriculaService {
     }
 
     return true
+  }
+
+  /**
+   * Normaliza o texto de acompanhamento (TCC/estágio/atividade complementar).
+   * Não interpreta o conteúdo — apenas remove espaços/caracteres de controle.
+   * Célula vazia vira `null`; valores acima do limite da coluna geram erro de linha.
+   */
+  private static statusText(val: unknown, campo: string): null | string {
+    const texto = sanitizeString(this.cellToString(val))
+
+    if (!texto) return null
+
+    if (texto.length > STATUS_MAX_LENGTH) {
+      throw new Error(`Valor de ${campo} excede ${STATUS_MAX_LENGTH} caracteres`)
+    }
+
+    return texto
   }
 }

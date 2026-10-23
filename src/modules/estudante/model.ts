@@ -188,10 +188,14 @@ const cursoResumido = t.Object(
 // Matricula simplificada para incluir dentro do estudante
 const matriculaResumida = t.Object(
   {
-    atividadeComplementar: Type.Boolean({
-      description: 'Indica se o estudante já concluiu a atividade complementar',
-      examples: [false],
-    }),
+    atividadeComplementar: Type.Union([
+      Type.String({
+        description:
+          'Situação da atividade complementar (texto livre, ex.: "Concluído", "Em curso")',
+        examples: ['Concluído'],
+      }),
+      Type.Null({ description: 'Acompanhamento não informado' }),
+    ]),
     codigoMatricula: t.String({
       description: 'Código único da matrícula',
       examples: ['2026.1.0001'],
@@ -215,10 +219,13 @@ const matriculaResumida = t.Object(
       description: 'Data provável de conclusão (YYYY-MM-DD)',
       examples: ['2030-12-31'],
     }),
-    estagio: Type.Boolean({
-      description: 'Indica se o estudante já concluiu o estágio',
-      examples: [false],
-    }),
+    estagio: Type.Union([
+      Type.String({
+        description: 'Situação do estágio (texto livre, ex.: "Em curso", "Concluído")',
+        examples: ['Em curso'],
+      }),
+      Type.Null({ description: 'Acompanhamento não informado' }),
+    ]),
     estudanteId: t.String({
       description: 'ID do estudante',
       examples: ['019d8373-96d0-7482-9838-a51b00466400'],
@@ -245,10 +252,13 @@ const matriculaResumida = t.Object(
       description: 'Situação atual da matrícula',
       examples: ['Em curso'],
     }),
-    tcc: Type.Boolean({
-      description: 'Indica se o estudante já concluiu o TCC',
-      examples: [false],
-    }),
+    tcc: Type.Union([
+      Type.String({
+        description: 'Situação do TCC (texto livre, ex.: "Aprovado por Nota", "Em curso")',
+        examples: ['Aprovado por Nota'],
+      }),
+      Type.Null({ description: 'Acompanhamento não informado' }),
+    ]),
     ultimaModificacaoStatus: t.Union([
       t.String({
         description: 'Data da última modificação de status (ISO 8601)',
@@ -296,7 +306,7 @@ const successEstudante = t.Object(
           id: '019d8373-96d0-7482-9838-a51b00466400',
           matriculas: [
             {
-              atividadeComplementar: false,
+              atividadeComplementar: 'Concluído',
               codigoMatricula: '2026.1.0001',
               createdAt: '2026-04-12T20:48:03.857Z',
               curso: {
@@ -311,14 +321,14 @@ const successEstudante = t.Object(
               cursoId: '019d8373-96d0-7482-9838-a51b00466400',
               dataIngresso: '2026-02-01',
               dataProvavelConclusao: '2030-12-31',
-              estagio: false,
+              estagio: 'Em curso',
               estudanteId: '019d8373-96d0-7482-9838-a51b00466400',
               id: '019d8373-96d0-7482-9838-a51b00466400',
               integralizacaoPorcentagemDisciplinas: 0.0,
               periodoAtual: 1,
               periodoEntrada: '2026.1',
               situacao: 'Em curso',
-              tcc: false,
+              tcc: 'Aprovado por Nota',
               ultimaModificacaoStatus: null,
               updatedAt: '2026-04-12T20:48:03.857Z',
             },

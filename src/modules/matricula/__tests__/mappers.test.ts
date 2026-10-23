@@ -6,20 +6,20 @@ import { toMatriculaComCursoResponse, toMatriculaResponse } from '../mappers'
 
 function makeRawMatricula(overrides?: Partial<MatriculaPublicEntity>): MatriculaPublicEntity {
   return {
-    atividadeComplementar: false,
+    atividadeComplementar: 'Concluído',
     codigoMatricula: '2026.1.0001',
     createdAt: new Date('2026-01-15T10:30:00.000Z'),
     cursoId: '019d8373-96d0-7482-9838-bbb5cc62d1d0',
     dataIngresso: '2026-02-01',
     dataProvavelConclusao: '2030-12-31',
-    estagio: false,
+    estagio: 'Em curso',
     estudanteId: '019d8373-96d0-7482-9838-a51b00466400',
     id: '019d8373-96d0-7482-9838-ccc5cc62d1d0',
     integralizacaoPorcentagemDisciplinas: 45.5,
     periodoAtual: 3,
     periodoEntrada: '2026/1',
     situacao: 'Em curso',
-    tcc: false,
+    tcc: 'Aprovado por Nota',
     ultimaModificacaoStatus: new Date('2026-06-20T14:00:00.000Z'),
     updatedAt: new Date('2026-06-20T14:00:00.000Z'),
     ...overrides,
@@ -52,17 +52,26 @@ describe('toMatriculaResponse', () => {
     expect(result.ultimaModificacaoStatus).toBeNull()
   })
 
-  it('deve preservar booleans', () => {
+  it('deve preservar os textos de acompanhamento', () => {
     const result = toMatriculaResponse(
       makeRawMatricula({
-        atividadeComplementar: true,
-        estagio: true,
-        tcc: true,
+        atividadeComplementar: 'Concluído',
+        estagio: 'Em curso',
+        tcc: 'Dispensado',
       }),
     )
-    expect(result.atividadeComplementar).toBe(true)
-    expect(result.estagio).toBe(true)
-    expect(result.tcc).toBe(true)
+    expect(result.atividadeComplementar).toBe('Concluído')
+    expect(result.estagio).toBe('Em curso')
+    expect(result.tcc).toBe('Dispensado')
+  })
+
+  it('deve preservar null nos textos de acompanhamento', () => {
+    const result = toMatriculaResponse(
+      makeRawMatricula({ atividadeComplementar: null, estagio: null, tcc: null }),
+    )
+    expect(result.atividadeComplementar).toBeNull()
+    expect(result.estagio).toBeNull()
+    expect(result.tcc).toBeNull()
   })
 
   it('deve preservar codigoMatricula', () => {

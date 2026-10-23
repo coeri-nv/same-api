@@ -16,9 +16,14 @@ mock.module('@/auth', () => ({
   },
 }))
 
+import { silenciarConsole } from '@/test-utils/silence-console'
+
 import { authContext, exigirUsuario } from '../auth-context'
 import { createAuthGuard } from '../auth-guard'
 import { setupErrorHandler } from '../error-handler'
+
+// não poluir a saída dos testes.
+silenciarConsole()
 
 function createApp(rolesPermitidas?: readonly string[], options?: { disableAuth?: boolean }) {
   return new Elysia()

@@ -368,19 +368,19 @@ interface FrequenciaInsert {
 }
 
 interface MatriculaSeedComId {
-  atividadeComplementar: boolean
+  atividadeComplementar: null | string
   codigoMatricula: string
   cursoId: string
   dataIngresso: string
   dataProvavelConclusao: string
-  estagio: boolean
+  estagio: null | string
   estudanteId: string
   id: string
   integralizacaoPorcentagemDisciplinas: number
   periodoAtual: number
   periodoEntrada: string
   situacao: string
-  tcc: boolean
+  tcc: null | string
   ultimaModificacaoStatus: Date | null
   updatedAt: Date
 }
@@ -489,18 +489,18 @@ function generateMatriculas(estudanteIds: string[], cursos: CursoSeedComId[], co
   const usedCombinations = new Set<string>()
   const cursoIds = cursos.map((c) => c.id)
   const matriculas: Array<{
-    atividadeComplementar: boolean
+    atividadeComplementar: null | string
     codigoMatricula: string
     cursoId: string
     dataIngresso: string
     dataProvavelConclusao: string
-    estagio: boolean
+    estagio: null | string
     estudanteId: string
     integralizacaoPorcentagemDisciplinas: number
     periodoAtual: number
     periodoEntrada: string
     situacao: string
-    tcc: boolean
+    tcc: null | string
     ultimaModificacaoStatus?: Date | null
   }> = []
 
@@ -573,12 +573,12 @@ function generateMatriculas(estudanteIds: string[], cursos: CursoSeedComId[], co
           : null
 
     matriculas.push({
-      atividadeComplementar: faker.datatype.boolean({ probability: 0.3 }),
+      atividadeComplementar: faker.helpers.arrayElement(['Concluído', 'Em curso', null]),
       codigoMatricula: generateMatriculaCodigo(entryYear, entrySemester, codigoIndex++),
       cursoId,
       dataIngresso: dataIngresso.toISOString().split('T')[0],
       dataProvavelConclusao,
-      estagio: faker.datatype.boolean({ probability: 0.15 }),
+      estagio: faker.helpers.arrayElement(['Concluído', 'Em curso', 'Não iniciado', null]),
       estudanteId,
       integralizacaoPorcentagemDisciplinas: Number.parseFloat(
         `${integralizacao}.${String(decimal).padStart(2, '0')}`,
@@ -586,7 +586,7 @@ function generateMatriculas(estudanteIds: string[], cursos: CursoSeedComId[], co
       periodoAtual,
       periodoEntrada,
       situacao,
-      tcc: faker.datatype.boolean({ probability: 0.1 }),
+      tcc: faker.helpers.arrayElement(['Aprovado por Nota', 'Em curso', 'Concluído', null]),
       ultimaModificacaoStatus,
     })
   }
@@ -610,18 +610,18 @@ function gerarMatriculasEmRisco(
   startCodeIndex: number,
 ): {
   matriculas: Array<{
-    atividadeComplementar: boolean
+    atividadeComplementar: null | string
     codigoMatricula: string
     cursoId: string
     dataIngresso: string
     dataProvavelConclusao: string
-    estagio: boolean
+    estagio: null | string
     estudanteId: string
     integralizacaoPorcentagemDisciplinas: number
     periodoAtual: number
     periodoEntrada: string
     situacao: string
-    tcc: boolean
+    tcc: null | string
     ultimaModificacaoStatus?: Date | null
   }>
   nextCodeIndex: number
@@ -707,12 +707,12 @@ function gerarMatriculasEmRisco(
       matriculas.length < 3 ? faker.date.recent({ days: 90 }) : null
 
     matriculas.push({
-      atividadeComplementar: false,
+      atividadeComplementar: null,
       codigoMatricula: generateMatriculaCodigo(entryYear, entrySemester, startCodeIndex++),
       cursoId: curso.id,
       dataIngresso: dataIngresso.toISOString().split('T')[0],
       dataProvavelConclusao: conclusaoDate.toISOString().split('T')[0],
-      estagio: false,
+      estagio: null,
       estudanteId,
       integralizacaoPorcentagemDisciplinas: Number.parseFloat(
         `${integralizacao}.${String(decimal).padStart(2, '0')}`,
@@ -720,7 +720,7 @@ function gerarMatriculasEmRisco(
       periodoAtual,
       periodoEntrada,
       situacao: 'Em curso',
-      tcc: false,
+      tcc: null,
       ultimaModificacaoStatus,
     })
   }

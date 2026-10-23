@@ -542,9 +542,11 @@ function gerarLinhas(quantidade: number, errosConfig: ErrosConfig): LinhaMatricu
     const temModificacao = situacao !== 'Em curso' || faker.datatype.boolean({ probability: 0.05 })
 
     const linha: LinhaMatricula = {
-      atividade_complementar: situacaoParaLabelBooleano(
-        faker.datatype.boolean({ probability: 0.3 }),
-      ),
+      atividade_complementar: statusAcompanhamento(0.3, [
+        'Concluído',
+        'Aprovado por Nota',
+        'Cumprida',
+      ]),
       campus: 'Campus Naviraí',
       celular: formatCelular(),
       coordenacao: faker.helpers.arrayElement(COORDENACOES),
@@ -552,7 +554,7 @@ function gerarLinhas(quantidade: number, errosConfig: ErrosConfig): LinhaMatricu
       data_de_ingresso: formatarData(dataIngresso),
       data_provavel_conclusao: formatarData(dataConclusao),
       email_institucional: gerarEmailUnico(nome),
-      estagio: situacaoParaLabelBooleano(faker.datatype.boolean({ probability: 0.15 })),
+      estagio: statusAcompanhamento(0.15, ['Concluído', 'Dispensado']),
       integralizacao_porcentagem_disciplinas: `${integralizacao}.${String(integralizacao >= 100 ? 0 : randomInt(0, 99)).padStart(2, '0')}%`,
       matricula: `${currentYear}.${entrySemester}.${String(codigoIndex).padStart(4, '0')}`,
       matriz_de_vinculo: String(curso.matrizVinculo),
@@ -562,7 +564,7 @@ function gerarLinhas(quantidade: number, errosConfig: ErrosConfig): LinhaMatricu
       periodo_entrada: `${entryYear}/${entrySemester}`,
       polo: '',
       situacao,
-      tcc: situacaoParaLabelBooleano(faker.datatype.boolean({ probability: 0.1 })),
+      tcc: statusAcompanhamento(0.1, ['Aprovado por Nota', 'Concluído']),
       ultima_modificacao_status: temModificacao
         ? formatarData(faker.date.recent({ days: 90 }))
         : '',
@@ -758,8 +760,23 @@ function resetEmailSet() {
 // MAIN
 // ============================================================================
 
-function situacaoParaLabelBooleano(valor: boolean): 'Não' | 'Sim' {
-  return valor ? 'Sim' : 'Não'
+/**
+ * Texto de acompanhamento de TCC, estágio e atividades complementares.
+ *
+ * A importação aceita texto livre (ex.: "Aprovado por Nota", "Em curso",
+ * "Concluído"); célula vazia vira NULL no banco. A distribuição abaixo mistura
+ * etapas concluídas, em andamento, não iniciadas e não informadas.
+ */
+function statusAcompanhamento(probabilidadeConcluido: number, opcoesConcluido: string[]): string {
+  if (faker.datatype.boolean({ probability: probabilidadeConcluido })) {
+    return faker.helpers.arrayElement(opcoesConcluido)
+  }
+
+  return faker.helpers.weightedArrayElement([
+    { value: 'Em curso', weight: 55 },
+    { value: 'Não iniciado', weight: 30 },
+    { value: '', weight: 15 },
+  ])
 }
 
 main()

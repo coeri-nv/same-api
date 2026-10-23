@@ -86,20 +86,20 @@ const VALID_DATA: CreateMatriculaDTO = {
 }
 
 const VALID_MATRICULA: MatriculaResponseDTO = {
-  atividadeComplementar: false,
+  atividadeComplementar: 'Concluído',
   codigoMatricula: '2026.1.0001',
   createdAt: '2026-01-01T00:00:00.000Z',
   cursoId: '019d8373-96d0-7482-9838-a51b00466400',
   dataIngresso: '2026-02-01',
   dataProvavelConclusao: '2030-12-31',
-  estagio: false,
+  estagio: 'Em curso',
   estudanteId: '019d8373-96d0-7482-9838-bbb5cc62d1d0',
   id: '019d8373-96d0-7482-9838-ccc5cc62d1d0',
   integralizacaoPorcentagemDisciplinas: 0.0,
   periodoAtual: 1,
   periodoEntrada: '2026/1',
   situacao: 'Em curso',
-  tcc: false,
+  tcc: 'Aprovado por Nota',
   ultimaModificacaoStatus: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 }

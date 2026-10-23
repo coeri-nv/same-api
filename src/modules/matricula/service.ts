@@ -61,19 +61,19 @@ export abstract class MatriculaService {
       this.validatePorcentagem(data.integralizacaoPorcentagemDisciplinas)
 
       const created = await matriculaRepo.create({
-        atividadeComplementar: data.atividadeComplementar ?? false,
+        atividadeComplementar: data.atividadeComplementar ?? null,
         codigoMatricula: data.codigoMatricula.trim(),
         cursoId: data.cursoId,
         dataIngresso: formatDateISO(data.dataIngresso) ?? data.dataIngresso,
         dataProvavelConclusao:
           formatDateISO(data.dataProvavelConclusao) ?? data.dataProvavelConclusao,
-        estagio: data.estagio ?? false,
+        estagio: data.estagio ?? null,
         estudanteId: data.estudanteId,
         integralizacaoPorcentagemDisciplinas: data.integralizacaoPorcentagemDisciplinas ?? 0.0,
         periodoAtual: data.periodoAtual,
         periodoEntrada: data.periodoEntrada.trim(),
         situacao: data.situacao ?? 'Em curso',
-        tcc: data.tcc ?? false,
+        tcc: data.tcc ?? null,
       })
 
       if (!created) {

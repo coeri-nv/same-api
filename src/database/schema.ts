@@ -160,7 +160,7 @@ export const calendario = pgTable('calendario', {
 export const matricula = pgTable(
   'matricula',
   {
-    atividadeComplementar: boolean('atividade_complementar').default(false).notNull(),
+    atividadeComplementar: varchar('atividade_complementar', { length: 255 }),
 
     codigoMatricula: varchar('codigo_matricula', {
       length: 30,
@@ -183,7 +183,7 @@ export const matricula = pgTable(
 
     dataProvavelConclusao: date('data_provavel_conclusao', { mode: 'string' }).notNull(),
 
-    estagio: boolean('estagio').default(false).notNull(),
+    estagio: varchar('estagio', { length: 255 }),
 
     estudanteId: uuid('estudante_id')
       .notNull()
@@ -215,7 +215,7 @@ export const matricula = pgTable(
       .default('Em curso')
       .notNull(),
 
-    tcc: boolean('tcc').default(false).notNull(),
+    tcc: varchar('tcc', { length: 255 }),
 
     ultimaModificacaoStatus: timestamp('ultima_modificacao_status', {
       mode: 'date',

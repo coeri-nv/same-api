@@ -284,10 +284,17 @@ export const estudanteUpdateSchema = T.Omit(_estudanteUpdate, ['id', 'createdAt'
 
 export const matriculaSelectSchema = createSelectSchema(matriculaTable, {
   ...ID,
-  atividadeComplementar: T.Boolean({
-    description: 'Indica se o estudante já concluiu a atividade complementar',
-    examples: [false],
-  }),
+  atividadeComplementar: T.Union(
+    [
+      T.String({
+        description:
+          'Situação da atividade complementar (texto livre, ex.: "Concluído", "Em curso", "Aprovado por Nota")',
+        examples: ['Concluído'],
+      }),
+      T.Null({ description: 'Acompanhamento de atividades complementares não informado' }),
+    ],
+    { description: 'Situação da atividade complementar da matrícula' },
+  ),
   codigoMatricula: T.String({
     description: 'Código único da matrícula',
     examples: ['2026.1.0001'],
@@ -306,10 +313,17 @@ export const matriculaSelectSchema = createSelectSchema(matriculaTable, {
     examples: ['2030-12-31'],
     format: 'date',
   }),
-  estagio: T.Boolean({
-    description: 'Indica se o estudante já concluiu o estágio',
-    examples: [false],
-  }),
+  estagio: T.Union(
+    [
+      T.String({
+        description:
+          'Situação do estágio (texto livre, ex.: "Concluído", "Em curso", "Não iniciado")',
+        examples: ['Em curso'],
+      }),
+      T.Null({ description: 'Acompanhamento de estágio não informado' }),
+    ],
+    { description: 'Situação do estágio da matrícula' },
+  ),
   estudanteId: T.String({
     description: 'ID do estudante',
     examples: ['019d8373-96d0-7482-9838-a51b00466400'],
@@ -325,7 +339,17 @@ export const matriculaSelectSchema = createSelectSchema(matriculaTable, {
     examples: ['2026/1'],
   }),
   situacao: T.String({ description: 'Situação atual da matrícula', examples: ['Em curso'] }),
-  tcc: T.Boolean({ description: 'Indica se o estudante já concluiu o TCC', examples: [false] }),
+  tcc: T.Union(
+    [
+      T.String({
+        description:
+          'Situação do TCC (texto livre, ex.: "Aprovado por Nota", "Em curso", "Concluído")',
+        examples: ['Aprovado por Nota'],
+      }),
+      T.Null({ description: 'Acompanhamento de TCC não informado' }),
+    ],
+    { description: 'Situação do TCC da matrícula' },
+  ),
   ultimaModificacaoStatus: T.Union([
     T.String({
       description: 'Data da última modificação de status (ISO 8601)',
@@ -339,10 +363,14 @@ export const matriculaSelectSchema = createSelectSchema(matriculaTable, {
 
 const _matriculaInsert = createInsertSchema(matriculaTable, {
   atividadeComplementar: T.Optional(
-    T.Boolean({
-      description: 'Indica se o estudante já concluiu a atividade complementar',
-      examples: [false],
-    }),
+    T.Union([
+      T.String({
+        description: 'Situação da atividade complementar (texto livre)',
+        examples: ['Concluído'],
+        maxLength: 255,
+      }),
+      T.Null(),
+    ]),
   ),
   codigoMatricula: T.String({
     description: 'Código único da matrícula',
@@ -366,7 +394,14 @@ const _matriculaInsert = createInsertSchema(matriculaTable, {
     format: 'date',
   }),
   estagio: T.Optional(
-    T.Boolean({ description: 'Indica se o estudante já concluiu o estágio', examples: [false] }),
+    T.Union([
+      T.String({
+        description: 'Situação do estágio (texto livre)',
+        examples: ['Em curso'],
+        maxLength: 255,
+      }),
+      T.Null(),
+    ]),
   ),
   estudanteId: T.String({
     description: 'ID do estudante (UUID)',
@@ -401,7 +436,14 @@ const _matriculaInsert = createInsertSchema(matriculaTable, {
     }),
   ),
   tcc: T.Optional(
-    T.Boolean({ description: 'Indica se o estudante já concluiu o TCC', examples: [false] }),
+    T.Union([
+      T.String({
+        description: 'Situação do TCC (texto livre)',
+        examples: ['Aprovado por Nota'],
+        maxLength: 255,
+      }),
+      T.Null(),
+    ]),
   ),
 })
 
@@ -414,10 +456,14 @@ export const matriculaInsertSchema = T.Omit(_matriculaInsert, [
 
 const _matriculaUpdate = createUpdateSchema(matriculaTable, {
   atividadeComplementar: T.Optional(
-    T.Boolean({
-      description: 'Indica se o estudante já concluiu a atividade complementar',
-      examples: [true],
-    }),
+    T.Union([
+      T.String({
+        description: 'Nova situação da atividade complementar (texto livre)',
+        examples: ['Concluído'],
+        maxLength: 255,
+      }),
+      T.Null(),
+    ]),
   ),
   codigoMatricula: T.Optional(
     T.String({
@@ -449,7 +495,14 @@ const _matriculaUpdate = createUpdateSchema(matriculaTable, {
     }),
   ),
   estagio: T.Optional(
-    T.Boolean({ description: 'Indica se o estudante já concluiu o estágio', examples: [true] }),
+    T.Union([
+      T.String({
+        description: 'Nova situação do estágio (texto livre)',
+        examples: ['Em curso'],
+        maxLength: 255,
+      }),
+      T.Null(),
+    ]),
   ),
   estudanteId: T.Optional(
     T.String({
@@ -486,7 +539,14 @@ const _matriculaUpdate = createUpdateSchema(matriculaTable, {
     T.String({ description: 'Nova situação da matrícula', examples: ['Trancado'], maxLength: 50 }),
   ),
   tcc: T.Optional(
-    T.Boolean({ description: 'Indica se o estudante já concluiu o TCC', examples: [true] }),
+    T.Union([
+      T.String({
+        description: 'Nova situação do TCC (texto livre)',
+        examples: ['Aprovado por Nota'],
+        maxLength: 255,
+      }),
+      T.Null(),
+    ]),
   ),
 })
 

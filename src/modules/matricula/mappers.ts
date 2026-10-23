@@ -14,20 +14,20 @@ export type MatriculaInsertEntity = InferInsertModel<typeof matriculaTable>
 export type MatriculaPublicEntity = MatriculaSelectEntity
 
 export type MatriculaResponseDTO = {
-  atividadeComplementar: boolean
+  atividadeComplementar: null | string
   codigoMatricula: string
   createdAt: string
   cursoId: string
   dataIngresso: string
   dataProvavelConclusao: string
-  estagio: boolean
+  estagio: null | string
   estudanteId: string
   id: string
   integralizacaoPorcentagemDisciplinas: number
   periodoAtual: number
   periodoEntrada: string
   situacao: string
-  tcc: boolean
+  tcc: null | string
   ultimaModificacaoStatus: null | string
   updatedAt: string
 }

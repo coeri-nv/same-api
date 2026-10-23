@@ -774,9 +774,9 @@ erDiagram
         date data_ingresso
         date data_provavel_conclusao
         decimal integralizacao_porcentagem_disciplinas
-        boolean estagio
-        boolean tcc
-        boolean atividade_complementar
+        varchar estagio "Situação do estágio (texto livre)"
+        varchar tcc "Situação do TCC (texto livre)"
+        varchar atividade_complementar "Situação das atividades (texto livre)"
         timestamp ultima_modificacao_status
         timestamp created_at
         timestamp updated_at

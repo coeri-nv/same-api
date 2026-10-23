@@ -30,20 +30,20 @@ const ESTUDANTE_RESPONSE: EstudanteResponseDTO = {
 }
 
 const R: MatriculaResponseDTO = {
-  atividadeComplementar: false,
+  atividadeComplementar: 'Concluído',
   codigoMatricula: '2025.1.0001',
   createdAt: '2026-01-01T00:00:00.000Z',
   cursoId: CURSO_RESPONSE.id,
   dataIngresso: '2025-02-01',
   dataProvavelConclusao: '2030-12-31',
-  estagio: false,
+  estagio: 'Em curso',
   estudanteId: ESTUDANTE_RESPONSE.id,
   id: '33333333-3333-4333-a333-333333333333',
   integralizacaoPorcentagemDisciplinas: 15.0,
   periodoAtual: 2,
   periodoEntrada: '2025/1',
   situacao: 'Em curso',
-  tcc: false,
+  tcc: 'Aprovado por Nota',
   ultimaModificacaoStatus: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 }

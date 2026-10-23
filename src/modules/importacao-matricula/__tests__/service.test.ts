@@ -123,7 +123,7 @@ async function capturarErro(promise: Promise<unknown>): Promise<unknown> {
 
 function linhaMatricula(overrides: Partial<XLSXRow> = {}): XLSXRow {
   return {
-    atividade_complementar: 'Não',
+    atividade_complementar: 'Concluído',
     campus: 'Campus Central',
     celular: '11999999999',
     coordenacao: 'Coordenação de TI',
@@ -131,7 +131,7 @@ function linhaMatricula(overrides: Partial<XLSXRow> = {}): XLSXRow {
     data_de_ingresso: '01/01/2024',
     data_provavel_conclusao: '31/12/2027',
     email_institucional: 'Joao.Silva@Faculdade.Edu.Br',
-    estagio: 'Não',
+    estagio: 'Em curso',
     integralizacao_porcentagem_disciplinas: '50',
     matricula: '2024.1.0001',
     matriz_de_vinculo: '1',
@@ -141,7 +141,7 @@ function linhaMatricula(overrides: Partial<XLSXRow> = {}): XLSXRow {
     periodo_entrada: '2024.1',
     polo: 'Polo Central',
     situacao: 'Em curso',
-    tcc: 'Não',
+    tcc: 'Aprovado por Nota',
     ultima_modificacao_status: '01/01/2024',
     ...overrides,
   }
@@ -218,18 +218,18 @@ describe('ImportacaoMatriculaService.importar - arquivo válido', () => {
     // Matrícula com dados convertidos e formatados
     const matriculaInsert = txInsertCalls.find((c) => c.table === matriculaTable)
     expect(matriculaInsert?.data).toMatchObject({
-      atividadeComplementar: false,
+      atividadeComplementar: 'Concluído',
       codigoMatricula: '2024.1.0001',
       cursoId: 'curso-1',
       dataIngresso: '2024-01-01',
       dataProvavelConclusao: '2027-12-31',
-      estagio: false,
+      estagio: 'Em curso',
       estudanteId: 'estudante-1',
       integralizacaoPorcentagemDisciplinas: 50,
       periodoAtual: 3,
       periodoEntrada: '2024.1',
       situacao: 'Em curso',
-      tcc: false,
+      tcc: 'Aprovado por Nota',
     })
     expect(matriculaInsert?.data.ultimaModificacaoStatus).toBeInstanceOf(Date)
 
@@ -269,14 +269,14 @@ describe('ImportacaoMatriculaService.importar - arquivo válido', () => {
     expect(txInsertCalls.filter((c) => c.table === cursoTable)).toHaveLength(0)
   })
 
-  it('deve converter booleanos, decimal com vírgula e período atual', async () => {
+  it('deve preservar textos dinâmicos, decimal com vírgula e período atual', async () => {
     mockSheetToJson.mockImplementation(() => [
       linhaMatricula({
-        atividade_complementar: 'sim',
-        estagio: 'S',
+        atividade_complementar: '  Cumprida parcialmente  ',
+        estagio: 'Concluído',
         integralizacao_porcentagem_disciplinas: '25,5',
         periodo_atual: '2',
-        tcc: 'true',
+        tcc: 'Aprovado por Nota',
       }),
     ])
 
@@ -284,11 +284,11 @@ describe('ImportacaoMatriculaService.importar - arquivo válido', () => {
 
     const matriculaInsert = txInsertCalls.find((c) => c.table === matriculaTable)
     expect(matriculaInsert?.data).toMatchObject({
-      atividadeComplementar: true,
-      estagio: true,
+      atividadeComplementar: 'Cumprida parcialmente',
+      estagio: 'Concluído',
       integralizacaoPorcentagemDisciplinas: 25.5,
       periodoAtual: 2,
-      tcc: true,
+      tcc: 'Aprovado por Nota',
     })
   })
 
@@ -310,11 +310,11 @@ describe('ImportacaoMatriculaService.importar - arquivo válido', () => {
 
     const matriculaInsert = txInsertCalls.find((c) => c.table === matriculaTable)
     expect(matriculaInsert?.data).toMatchObject({
-      atividadeComplementar: true,
-      estagio: true,
+      atividadeComplementar: 'sim',
+      estagio: '1',
       periodoAtual: 4,
       situacao: 'Em curso',
-      tcc: false,
+      tcc: null,
     })
     expect(matriculaInsert?.data.ultimaModificacaoStatus).toBeInstanceOf(Date)
 
