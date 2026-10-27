@@ -26,6 +26,8 @@ import { ensureBunPackageManager } from '@/utils/check-package-manager'
 
 ensureBunPackageManager()
 
+const docsHabilitado = env.NODE_ENV !== 'production'
+
 const app = new Elysia({
   serve: {
     // idleTimeout: 0 desabilita o timeout de inatividade do Bun.
@@ -51,6 +53,10 @@ const app = new Elysia({
           },
         ],
       },
+      // A documentação é restrita a ambientes não-produção: em produção o
+      // plugin não monta /docs (GET e /docs/json respondem 404), evitando
+      // expor o mapa completo da API publicamente.
+      enabled: docsHabilitado,
       path: ROUTES.docs,
     }),
   )
@@ -135,6 +141,9 @@ const app = new Elysia({
 const host = app.server?.hostname
 const port = app.server?.port
 const baseUrl = `http://${host}:${port}`
+const docsUrl = docsHabilitado
+  ? `\x1b[4m${baseUrl}${ROUTES.docs}\x1b[0m`
+  : '\x1b[90mdesabilitado em produção\x1b[0m'
 
 let dbStatus = 'Desconectado'
 try {
@@ -150,7 +159,7 @@ console.log(`
 \x1b[32m\x1b[1m🚀 Servidor iniciado com sucesso!\x1b[0m
 
 \x1b[36m🌐 URL:\x1b[0m    \x1b[4m${baseUrl}\x1b[0m
-\x1b[35m📄 Docs:\x1b[0m   \x1b[4m${baseUrl}${ROUTES.docs}\x1b[0m
+\x1b[35m📄 Docs:\x1b[0m   ${docsUrl}
 \x1b[34m🏥 Health:\x1b[0m \x1b[4m${baseUrl}${ROUTES.health}\x1b[0m
 \x1b[33m🏦 Banco:\x1b[0m  ${dbStatus}
 \x1b[35m📌 Ambiente:\x1b[0m ${env.NODE_ENV}

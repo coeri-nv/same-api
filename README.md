@@ -37,7 +37,7 @@
 | **🔧 Manutenção**             | Utilitários de limpeza: deletar cursos/calendários/estudantes em massa | `DELETE /manutencao/cursos` `DELETE /manutencao/calendarios` `DELETE /manutencao/estudantes` |
 | **🏥 Health Check**           | Monitoramento de saúde da API, banco e processamento                   | `GET /health`                                                                                |
 | **🔐 Autenticação**           | Login/logout via Better Auth (sessão por cookie) com role `admin`      | `POST /api/auth/sign-in/email` `POST /api/auth/sign-out` `GET /api/auth/get-session`         |
-| **📖 Documentação**           | Scalar UI interativa gerada automaticamente                            | `GET /docs`                                                                                  |
+| **📖 Documentação**           | Scalar UI interativa gerada automaticamente (desabilitada em produção) | `GET /docs`                                                                                  |
 
 </details>
 
@@ -78,7 +78,7 @@ A API usa [Better Auth](https://better-auth.com) com sessão em cookie httpOnly.
 | `/api/auth/sign-out`      | `POST` | Logout (invalida a sessão)                            |
 | `/api/auth/get-session`   | `GET`  | Retorna a sessão atual (ou `null` se não autenticado) |
 
-**Rotas restritas** — todas as rotas de negócio exigem sessão válida com role `admin` (`src/plugins/auth-guard.ts`). Apenas `/health`, `/docs` e `/api/auth/*` são públicas. Usuários sem sessão recebem `401 UNAUTHORIZED`; sessão válida com role diferente recebe `403 FORBIDDEN`.
+**Rotas restritas** — todas as rotas de negócio exigem sessão válida com role `admin` (`src/plugins/auth-guard.ts`). Apenas `/health`, `/docs` e `/api/auth/*` são públicas (`/docs` só existe fora de produção). Usuários sem sessão recebem `401 UNAUTHORIZED`; sessão válida com role diferente recebe `403 FORBIDDEN`.
 
 **Criar o primeiro admin** (o sign-up público é desabilitado):
 
@@ -682,6 +682,8 @@ Com o servidor rodando, acesse:
 
 - **Scalar UI:** [`http://localhost:3001/docs`](http://localhost:3001/docs)
 - **Health Check:** [`http://localhost:3001/health`](http://localhost:3001/health)
+
+A rota `/docs` (e `/docs/json`) fica **desabilitada quando `NODE_ENV=production`** — o plugin `@elysiajs/openapi` não é montado e a rota responde `404`, para não expor o mapa da API publicamente.
 
 ---
 
