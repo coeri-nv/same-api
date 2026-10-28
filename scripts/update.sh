@@ -152,6 +152,15 @@ if [ ! -f .env ]; then
 fi
 success ".env encontrado"
 
+# Interface de escuta (BIND_HOST no .env): 0.0.0.0 = rede, 127.0.0.1 = só esta máquina
+BIND_HOST=$(grep -E '^BIND_HOST=' .env 2>/dev/null | tail -1 | cut -d= -f2- | sed -E "s/^[\"']+//; s/[\"']+$//" | tr -d '\r' | xargs || true)
+BIND_HOST="${BIND_HOST:-0.0.0.0}"
+case "$BIND_HOST" in
+  127.0.0.1 | localhost) BIND_MODO="apenas esta máquina" ;;
+  *) BIND_MODO="acessível na rede" ;;
+esac
+success "BIND_HOST=${BIND_HOST} (${BIND_MODO})"
+
 if ! grep -q "DATABASE_URL" .env 2>/dev/null; then
   error "DATABASE_URL não configurada"
   exit 1
@@ -243,6 +252,8 @@ if pm2 show same-api 2>/dev/null | grep -q "online"; then
   echo -e "${GREEN}${BOLD}╔═══════════════════════════════════════════════════╗${NC}"
   echo -e "${GREEN}${BOLD}║    ✅ ATUALIZAÇÃO CONCLUÍDA!                      ║${NC}"
   echo -e "${GREEN}${BOLD}╚═══════════════════════════════════════════════════╝${NC}"
+  echo ""
+  echo -e "  ${CYAN}Modo:${NC}     ${BIND_HOST} (${BIND_MODO})"
   echo ""
 else
   echo ""

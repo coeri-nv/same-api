@@ -135,6 +135,8 @@ const app = new Elysia({
   .use(importacaoFrequenciaRoutes)
   .use(importacaoMatriculaRoutes)
   .listen({
+    // 0.0.0.0 (padrão) expõe a API na rede; 127.0.0.1 a mantém só nesta máquina
+    hostname: env.BIND_HOST,
     port: env.PORT,
   })
 

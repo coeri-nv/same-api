@@ -328,6 +328,7 @@ MAX_FILE_SIZE_MB=50
 | `NODE_ENV`                    | ✅ Sim      | `development`           | Ambiente de execução: `development`, `production` ou `test`                                                    |
 | `BETTER_AUTH_SECRET`          | ✅ Sim      | —                       | Segredo usado para assinar sessões e tokens (mínimo 32 caracteres). Gere com `openssl rand -base64 32`         |
 | `PORT`                        | ❌ Não      | `3001`                  | Porta em que a API escuta (validada em `src/env.ts`)                                                           |
+| `BIND_HOST`                   | ❌ Não      | `0.0.0.0`               | Interface de rede em que a API escuta: `0.0.0.0` (acessível na rede) ou `127.0.0.1` (só nesta máquina)         |
 | `MAX_FILE_SIZE_MB`            | ❌ Não      | `50`                    | Limite máximo do arquivo de importação (1–200 MB)                                                              |
 | `BETTER_AUTH_URL`             | ❌ Não      | `http://localhost:3001` | URL pública da API, usada pelo Better Auth para cookies e redirects                                            |
 | `BETTER_AUTH_TRUSTED_ORIGINS` | ❌ Não      | `http://localhost:3000` | Origens do frontend permitidas (CSRF), separadas por vírgula                                                   |
@@ -340,7 +341,8 @@ No deploy com PM2 (`ecosystem.config.js`), `PORT` (`8081`) e `NODE_ENV` (`produc
 - **`BETTER_AUTH_SECRET`** — obrigatória; gere um valor único e estável (não reutilize o do desenvolvimento);
 - **`BETTER_AUTH_URL`** — URL pública de produção da API (usada nos cookies/redirects de autenticação);
 - **`BETTER_AUTH_TRUSTED_ORIGINS`** — origem pública do frontend de produção;
-- **`MAX_FILE_SIZE_MB`** — aumente se for importar planilhas grandes (o padrão é 50 MB; o máximo aceito é 200 MB).
+- **`MAX_FILE_SIZE_MB`** — aumente se for importar planilhas grandes (o padrão é 50 MB; o máximo aceito é 200 MB);
+- **`BIND_HOST`** — interface de escuta: `0.0.0.0` (acessível na rede, padrão) ou `127.0.0.1` (só nesta máquina).
 
 > ℹ️ O Bun lê o `.env` automaticamente, mas **não sobrescreve** variáveis já definidas no ambiente — por isso a injeção do PM2 vence o `.env`.
 
@@ -1067,9 +1069,9 @@ Se você foi convidado a contribuir:
 
 1. Aceite o convite recebido
 2. Clone o repositório: `git clone https://github.com/cerelnv/same-api.git`
-3. Crie sua branch a partir de `development`: `git checkout -b feat/nova-feature`
+3. Faça o checkout para a branch de desenvolvimento: `git checkout development`
 4. Commit suas mudanças seguindo [Conventional Commits](https://www.conventionalcommits.org/)
-5. Abra um Pull Request para a branch `development`
+5. Faça push dos commits para a branch de desenvolvimento
 
 > 📝 Caso não tenha recebido um convite, mas tenha interesse no projeto, entre em contato com a equipe mantenedora.
 

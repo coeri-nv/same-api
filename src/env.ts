@@ -5,6 +5,8 @@ const schemaDescriptions: Record<string, string> = {
   BETTER_AUTH_TRUSTED_ORIGINS:
     'Origens confiáveis (CSRF) separadas por vírgula, ex.: http://localhost:3000',
   BETTER_AUTH_URL: 'URL pública da API usada pelo Better Auth (cookies e redirects)',
+  BIND_HOST:
+    'Interface de rede em que a API escuta (0.0.0.0 = acessível na rede, 127.0.0.1 = só esta máquina)',
   DATABASE_URL: 'Connection string do PostgreSQL',
   DISABLE_AUTH:
     'Desabilita a autenticação (guard global) — apenas em ambientes controlados (demo/dev)',
@@ -30,6 +32,7 @@ const envSchema = z
       .url()
       .default('http://localhost:3001')
       .describe(schemaDescriptions.BETTER_AUTH_URL),
+    BIND_HOST: z.string().default('0.0.0.0').describe(schemaDescriptions.BIND_HOST),
     DATABASE_URL: z.url().describe(schemaDescriptions.DATABASE_URL),
     // "true"/"false" em vez de z.coerce.boolean(): o coerce do Zod usa
     // Boolean(valor), então a string "false" viraria true — uma armadilha
