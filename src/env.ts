@@ -5,11 +5,11 @@ const schemaDescriptions: Record<string, string> = {
   BETTER_AUTH_TRUSTED_ORIGINS:
     'Origens confiáveis (CSRF) separadas por vírgula, ex.: http://localhost:3000',
   BETTER_AUTH_URL: 'URL pública da API usada pelo Better Auth (cookies e redirects)',
-  BIND_HOST:
-    'Interface de rede em que a API escuta (0.0.0.0 = acessível na rede, 127.0.0.1 = só esta máquina)',
   DATABASE_URL: 'Connection string do PostgreSQL',
   DISABLE_AUTH:
     'Desabilita a autenticação (guard global) — apenas em ambientes controlados (demo/dev)',
+  EXPOSE_NETWORK:
+    'Expõe a API para outros computadores da rede (true) ou a mantém só nesta máquina (false)',
   MAX_FILE_SIZE_MB: 'Tamanho máximo do arquivo de importação em megabytes',
   NODE_ENV: 'Ambiente de execução - development, production ou test',
   PORT: 'Porta da aplicação',
@@ -32,7 +32,6 @@ const envSchema = z
       .url()
       .default('http://localhost:3001')
       .describe(schemaDescriptions.BETTER_AUTH_URL),
-    BIND_HOST: z.string().default('0.0.0.0').describe(schemaDescriptions.BIND_HOST),
     DATABASE_URL: z.url().describe(schemaDescriptions.DATABASE_URL),
     // "true"/"false" em vez de z.coerce.boolean(): o coerce do Zod usa
     // Boolean(valor), então a string "false" viraria true — uma armadilha
@@ -42,6 +41,13 @@ const envSchema = z
       .default('false')
       .transform((value) => value === 'true')
       .describe(schemaDescriptions.DISABLE_AUTH),
+    // Mesmo motivo do DISABLE_AUTH abaixo: com z.coerce.boolean() a string
+    // "false" viraria true e o modo local nunca seria aplicado.
+    EXPOSE_NETWORK: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((value) => value === 'true')
+      .describe(schemaDescriptions.EXPOSE_NETWORK),
     MAX_FILE_SIZE_MB: z.coerce
       .number()
       .positive()

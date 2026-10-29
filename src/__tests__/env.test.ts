@@ -20,6 +20,7 @@ type EnvShape = {
   BETTER_AUTH_URL: string
   DATABASE_URL: string
   DISABLE_AUTH: boolean
+  EXPOSE_NETWORK: boolean
   MAX_FILE_SIZE_MB: number
   NODE_ENV: 'development' | 'production' | 'test'
   PORT: number
@@ -60,6 +61,10 @@ function restaurarProcessEnv(): void {
 
 beforeEach(() => {
   restaurarProcessEnv()
+
+  // O Bun carrega o .env do projeto: sem limpar EXPOSE_NETWORK, o valor local
+  // do desenvolvedor vazaria como padrão dos cenários e mascararia os testes.
+  delete process.env.EXPOSE_NETWORK
 
   exitCodes = []
   process.exit = ((code?: number) => {
@@ -146,6 +151,38 @@ describe('env - configuração válida', () => {
     expect(env).toMatchObject({ DISABLE_AUTH: false })
   })
 
+  it.each([
+    ['true', true],
+    ['false', false],
+  ] as const)('deve converter EXPOSE_NETWORK=%s em booleano', async (valor, esperado) => {
+    aplicarEnv({
+      BETTER_AUTH_SECRET: SECRET_VALIDO,
+      DATABASE_URL: 'postgresql://user:pass@localhost:5432/same',
+      EXPOSE_NETWORK: valor,
+      NODE_ENV: 'test',
+    })
+
+    const env = await importarEnv(`expose-network-${valor}`)
+
+    expect(env).toMatchObject({ EXPOSE_NETWORK: esperado })
+    expect(exitCodes).toEqual([])
+  })
+
+  it('deve expor na rede por padrão quando EXPOSE_NETWORK não é definido', async () => {
+    aplicarEnv(
+      {
+        BETTER_AUTH_SECRET: SECRET_VALIDO,
+        DATABASE_URL: 'postgresql://user:pass@localhost:5432/same',
+        NODE_ENV: 'test',
+      },
+      ['EXPOSE_NETWORK'],
+    )
+
+    const env = await importarEnv('expose-network-padrao')
+
+    expect(env).toMatchObject({ EXPOSE_NETWORK: true })
+  })
+
   it('deve aceitar decimal em MAX_FILE_SIZE_MB', async () => {
     aplicarEnv(
       {
@@ -214,6 +251,26 @@ describe('env - configuração inválida', () => {
     )
     expect(exitCodes).toEqual([1])
   })
+
+  it.each(['0.0.0.0', '127.0.0.1', 'localhost', 'sim', ''])(
+    'deve encerrar o processo quando EXPOSE_NETWORK não é true/false (%s)',
+    async (valor) => {
+      aplicarEnv({
+        BETTER_AUTH_SECRET: SECRET_VALIDO,
+        DATABASE_URL: 'postgresql://user:pass@localhost:5432/same',
+        EXPOSE_NETWORK: valor,
+        NODE_ENV: 'test',
+      })
+
+      const error = await capturarErro(importarEnv(`expose-network-invalido-${valor || 'vazio'}`))
+
+      expect(error).toBeInstanceOf(z.ZodError)
+      expect((error as z.ZodError).issues.map((issue) => issue.path.join('.'))).toContain(
+        'EXPOSE_NETWORK',
+      )
+      expect(exitCodes).toEqual([1])
+    },
+  )
 
   it('deve encerrar o processo quando MAX_FILE_SIZE_MB excede o máximo', async () => {
     aplicarEnv({

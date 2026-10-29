@@ -187,16 +187,16 @@ if [ -n "$PORT_ENV" ]; then
   warn "PORT=${PORT_ENV} encontrada no .env — remova esta linha, o PM2 gerencia a porta"
 fi
 
-# Interface de escuta (lida do .env pelo bun, consumida em src/index.ts).
-# Sem a variável, o padrão é 0.0.0.0 (acessível na rede).
-BIND_HOST=$(grep -E '^BIND_HOST=' .env 2>/dev/null | tail -1 | cut -d= -f2- | sed -E "s/^[\"']+//; s/[\"']+$//" | tr -d '\r' | xargs || true)
-BIND_HOST="${BIND_HOST:-0.0.0.0}"
-if [ "$BIND_HOST" = "127.0.0.1" ] || [ "$BIND_HOST" = "localhost" ]; then
-  success "BIND_HOST=${BIND_HOST} (apenas esta máquina)"
-  hint "Para liberar na rede: BIND_HOST=0.0.0.0 no .env + pm2 restart ecosystem.config.js"
+# Modo de escuta (lida do .env pelo bun, consumida em src/index.ts).
+# Sem a variável, o padrão é true (acessível na rede).
+EXPOSE_NETWORK=$(grep -E '^EXPOSE_NETWORK=' .env 2>/dev/null | tail -1 | cut -d= -f2- | sed -E "s/^[\"']+//; s/[\"']+$//" | tr -d '\r' | xargs || true)
+EXPOSE_NETWORK="${EXPOSE_NETWORK:-true}"
+if [ "$EXPOSE_NETWORK" = "false" ]; then
+  success "EXPOSE_NETWORK=false (apenas esta máquina)"
+  hint "Para liberar na rede: EXPOSE_NETWORK=true no .env + pm2 restart ecosystem.config.js"
 else
-  success "BIND_HOST=${BIND_HOST} (acessível na rede)"
-  hint "Para restringir à máquina local: BIND_HOST=127.0.0.1 no .env + pm2 restart ecosystem.config.js"
+  success "EXPOSE_NETWORK=${EXPOSE_NETWORK} (acessível na rede)"
+  hint "Para restringir à máquina local: EXPOSE_NETWORK=false no .env + pm2 restart ecosystem.config.js"
 fi
 
 echo ""
@@ -343,11 +343,11 @@ if pm2 show same-api 2>/dev/null | grep -q "online"; then
   echo -e "  ${CYAN}URL:${NC}      http://localhost:${PORT_PROD}"
   echo -e "  ${CYAN}Docs:${NC}     http://localhost:${PORT_PROD}/docs"
   echo -e "  ${CYAN}Health:${NC}   http://localhost:${PORT_PROD}/health"
-  if [ "$BIND_HOST" = "127.0.0.1" ] || [ "$BIND_HOST" = "localhost" ]; then
-    echo -e "  ${CYAN}Modo:${NC}     ${YELLOW}${BOLD}APENAS ESTA MÁQUINA${NC} (BIND_HOST=${BIND_HOST})"
+  if [ "$EXPOSE_NETWORK" = "false" ]; then
+    echo -e "  ${CYAN}Modo:${NC}     ${YELLOW}${BOLD}APENAS ESTA MÁQUINA${NC} (EXPOSE_NETWORK=false)"
     echo -e "  ${CYAN}Rede:${NC}     desligada — outros computadores não acessam a porta ${PORT_PROD}"
   else
-    echo -e "  ${CYAN}Modo:${NC}     ${GREEN}${BOLD}ACESSÍVEL NA REDE${NC} (BIND_HOST=${BIND_HOST})"
+    echo -e "  ${CYAN}Modo:${NC}     ${GREEN}${BOLD}ACESSÍVEL NA REDE${NC} (EXPOSE_NETWORK=true)"
   fi
   echo -e "  ${YELLOW}${BOLD}  ⚠️  Porta gerenciada pelo PM2 (ecosystem.config.js)${NC}"
   echo ""

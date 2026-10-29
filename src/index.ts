@@ -23,6 +23,7 @@ import { createDbGuard } from '@/plugins/db-guard'
 import { setupErrorHandler } from '@/plugins/error-handler'
 import { createRateLimiter } from '@/plugins/rate-limiter'
 import { ensureBunPackageManager } from '@/utils/check-package-manager'
+import { descreverModoEscuta, HOST_LOCAL, HOST_REDE, montarUrlsStartup } from '@/utils/network'
 
 ensureBunPackageManager()
 
@@ -135,14 +136,26 @@ const app = new Elysia({
   .use(importacaoFrequenciaRoutes)
   .use(importacaoMatriculaRoutes)
   .listen({
-    // 0.0.0.0 (padrão) expõe a API na rede; 127.0.0.1 a mantém só nesta máquina
-    hostname: env.BIND_HOST,
+    // EXPOSE_NETWORK=true abre a API na rede; false escuta só em 127.0.0.1,
+    // que atende tanto http://127.0.0.1:PORT quanto http://localhost:PORT
+    hostname: env.EXPOSE_NETWORK ? HOST_REDE : HOST_LOCAL,
     port: env.PORT,
   })
 
-const host = app.server?.hostname
-const port = app.server?.port
-const baseUrl = `http://${host}:${port}`
+// 0.0.0.0 não é navegável: exibimos o IP real da máquina na rede e também o
+// atalho local, já que o bind curinga aceita os dois acessos
+const { local: urlLocal, principal: baseUrl } = montarUrlsStartup(
+  env.EXPOSE_NETWORK,
+  app.server?.port ?? env.PORT,
+)
+// Verde quando só esta máquina responde; ciano quando a rede alcança a API
+const linhaEscuta = env.EXPOSE_NETWORK
+  ? `\x1b[36m🌍 Escuta:\x1b[0m  ${descreverModoEscuta(env.EXPOSE_NETWORK)}\n`
+  : `\x1b[32m🔒 Escuta:\x1b[0m  ${descreverModoEscuta(env.EXPOSE_NETWORK)}\n`
+const linhaUrls = urlLocal
+  ? `\x1b[36m🌐 Rede:\x1b[0m   \x1b[4m${baseUrl}\x1b[0m\n` +
+    `\x1b[32m🏠 Local:\x1b[0m  \x1b[4m${urlLocal}\x1b[0m\n`
+  : `\x1b[36m🌐 URL:\x1b[0m    \x1b[4m${baseUrl}\x1b[0m\n`
 const docsUrl = docsHabilitado
   ? `\x1b[4m${baseUrl}${ROUTES.docs}\x1b[0m`
   : '\x1b[90mdesabilitado em produção\x1b[0m'
@@ -157,11 +170,17 @@ try {
   dbStatus = 'Erro na conexão'
 }
 
-console.log(`
-\x1b[32m\x1b[1m🚀 Servidor iniciado com sucesso!\x1b[0m
+// Com o banco fora o processo sobe, mas a API não funciona — o título não
+// pode anunciar sucesso e contradizer o aviso vermelho do rodapé.
+const titulo =
+  dbStatus === 'Conectado'
+    ? '\x1b[32m\x1b[1m🚀 Servidor iniciado com sucesso!\x1b[0m'
+    : '\x1b[33m\x1b[1m⚠️  Servidor iniciado com avisos\x1b[0m'
 
-\x1b[36m🌐 URL:\x1b[0m    \x1b[4m${baseUrl}\x1b[0m
-\x1b[35m📄 Docs:\x1b[0m   ${docsUrl}
+console.log(`
+${titulo}
+
+${linhaUrls}${linhaEscuta}\x1b[35m📄 Docs:\x1b[0m   ${docsUrl}
 \x1b[34m🏥 Health:\x1b[0m \x1b[4m${baseUrl}${ROUTES.health}\x1b[0m
 \x1b[33m🏦 Banco:\x1b[0m  ${dbStatus}
 \x1b[35m📌 Ambiente:\x1b[0m ${env.NODE_ENV}

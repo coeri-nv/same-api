@@ -322,16 +322,16 @@ MAX_FILE_SIZE_MB=50
 
 #### 📋 Referência das variáveis
 
-| Variável                      | Obrigatória | Padrão                  | Descrição                                                                                                      |
-| ----------------------------- | ----------- | ----------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                | ✅ Sim      | —                       | String de conexão com o PostgreSQL (`postgresql://usuario:senha@host:porta/banco`). A API **não sobe sem ela** |
-| `NODE_ENV`                    | ✅ Sim      | `development`           | Ambiente de execução: `development`, `production` ou `test`                                                    |
-| `BETTER_AUTH_SECRET`          | ✅ Sim      | —                       | Segredo usado para assinar sessões e tokens (mínimo 32 caracteres). Gere com `openssl rand -base64 32`         |
-| `PORT`                        | ❌ Não      | `3001`                  | Porta em que a API escuta (validada em `src/env.ts`)                                                           |
-| `BIND_HOST`                   | ❌ Não      | `0.0.0.0`               | Interface de rede em que a API escuta: `0.0.0.0` (acessível na rede) ou `127.0.0.1` (só nesta máquina)         |
-| `MAX_FILE_SIZE_MB`            | ❌ Não      | `50`                    | Limite máximo do arquivo de importação (1–200 MB)                                                              |
-| `BETTER_AUTH_URL`             | ❌ Não      | `http://localhost:3001` | URL pública da API, usada pelo Better Auth para cookies e redirects                                            |
-| `BETTER_AUTH_TRUSTED_ORIGINS` | ❌ Não      | `http://localhost:3000` | Origens do frontend permitidas (CSRF), separadas por vírgula                                                   |
+| Variável                      | Obrigatória | Padrão                  | Descrição                                                                                                               |
+| ----------------------------- | ----------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                | ✅ Sim      | —                       | String de conexão com o PostgreSQL (`postgresql://usuario:senha@host:porta/banco`). A API **não sobe sem ela**          |
+| `NODE_ENV`                    | ✅ Sim      | `development`           | Ambiente de execução: `development`, `production` ou `test`                                                             |
+| `BETTER_AUTH_SECRET`          | ✅ Sim      | —                       | Segredo usado para assinar sessões e tokens (mínimo 32 caracteres). Gere com `openssl rand -base64 32`                  |
+| `PORT`                        | ❌ Não      | `3001`                  | Porta em que a API escuta (validada em `src/env.ts`)                                                                    |
+| `EXPOSE_NETWORK`              | ❌ Não      | `true`                  | `true` expõe a API para a rede (`0.0.0.0`); `false` a mantém só nesta máquina (`127.0.0.1`, via localhost ou 127.0.0.1) |
+| `MAX_FILE_SIZE_MB`            | ❌ Não      | `50`                    | Limite máximo do arquivo de importação (1–200 MB)                                                                       |
+| `BETTER_AUTH_URL`             | ❌ Não      | `http://localhost:3001` | URL pública da API, usada pelo Better Auth para cookies e redirects                                                     |
+| `BETTER_AUTH_TRUSTED_ORIGINS` | ❌ Não      | `http://localhost:3000` | Origens do frontend permitidas (CSRF), separadas por vírgula                                                            |
 
 #### 🏭 Comportamento em produção (PM2)
 
@@ -342,7 +342,7 @@ No deploy com PM2 (`ecosystem.config.js`), `PORT` (`8081`) e `NODE_ENV` (`produc
 - **`BETTER_AUTH_URL`** — URL pública de produção da API (usada nos cookies/redirects de autenticação);
 - **`BETTER_AUTH_TRUSTED_ORIGINS`** — origem pública do frontend de produção;
 - **`MAX_FILE_SIZE_MB`** — aumente se for importar planilhas grandes (o padrão é 50 MB; o máximo aceito é 200 MB);
-- **`BIND_HOST`** — interface de escuta: `0.0.0.0` (acessível na rede, padrão) ou `127.0.0.1` (só nesta máquina).
+- **`EXPOSE_NETWORK`** — `true` (padrão) expõe a API na rede; `false` a mantém acessível apenas nesta máquina.
 
 > ℹ️ O Bun lê o `.env` automaticamente, mas **não sobrescreve** variáveis já definidas no ambiente — por isso a injeção do PM2 vence o `.env`.
 
