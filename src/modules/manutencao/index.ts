@@ -2,6 +2,8 @@ import { Elysia } from 'elysia'
 
 import { ROUTES } from '@/constants/routes'
 import { TAGS } from '@/constants/tags'
+import { UsuarioService } from '@/modules/usuario/service'
+import { authContext, exigirUsuario } from '@/plugins/auth-context'
 
 import { ManutencaoModel } from './model'
 import { ManutencaoService } from './service'
@@ -10,6 +12,7 @@ export const manutencaoRoutes = new Elysia({
   prefix: ROUTES.manutencao,
   tags: TAGS.manutencao,
 })
+  .use(authContext)
   .use(ManutencaoModel)
 
   .delete(
@@ -64,26 +67,38 @@ export const manutencaoRoutes = new Elysia({
   )
 
   .delete(
-    '/estudantes',
-    async () => {
-      const result = await ManutencaoService.deleteAllEstudantesEMatriculas()
+    '/sistema',
+    async ({ body, user }) => {
+      // Confirmação de intenção: exige a senha do admin logado antes do reset
+      const usuario = exigirUsuario(user)
+      await UsuarioService.validarSenhaAtual(usuario.id, body.senha)
+
+      const result = await ManutencaoService.resetSistema()
       return {
         data: {
-          totalDeletados: result.totalDeletados,
+          totalCalendarios: result.totalCalendarios,
+          totalCursos: result.totalCursos,
+          totalEstagios: result.totalEstagios,
+          totalEstudantes: result.totalEstudantes,
+          totalFrequencias: result.totalFrequencias,
+          totalMatriculas: result.totalMatriculas,
         },
-        message: 'Todos os estudantes e suas matrículas foram deletados.',
+        message: 'Reset completo executado. Todos os dados operacionais do sistema foram apagados.',
         success: true as const,
       }
     },
     {
+      body: 'senhaResetSistema',
       detail: {
         description:
-          'Apaga **todos** os registros de estudantes e suas matrículas vinculadas (ON DELETE CASCADE).',
-        summary: 'Resetar dados de estudantes',
+          'Reset TOTAL do sistema: apaga **todos** os dados operacionais (frequências, estágios, matrículas, estudantes, cursos e calendários) em uma única transação — ou apaga tudo, ou nada. **Exige a senha do admin logado** no corpo (`{ "senha": ... }`) como confirmação de intenção. Usuários, sessões e convites são **preservados**. Bloqueado (503) se houver importação ou outro reset em andamento.',
+        summary: 'Resetar o sistema completo (base de dados)',
       },
       response: {
-        200: 'successDeletarEstudantes',
+        200: 'successResetarSistema',
+        400: 'senhaAtualIncorretaError',
         500: 'internalError',
+        503: 'concurrentError',
       },
     },
   )

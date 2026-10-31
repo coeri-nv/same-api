@@ -13,6 +13,30 @@ const cursoDeletado = t.Object({
   }),
 })
 
+const senhaResetSistema = t.Object(
+  {
+    senha: t.String({
+      description: 'Senha atual do admin logado (confirmação do reset)',
+      examples: ['senha-antiga-123'],
+      maxLength: 128,
+      minLength: 1,
+    }),
+  },
+  {
+    description: 'Confirmação de intenção do reset do sistema — senha do admin logado',
+  },
+)
+
+const senhaAtualIncorretaError = t.Object({
+  error: t.Object({
+    code: t.Literal('SENHA_ATUAL_INCORRETA'),
+    details: t.Null(),
+    message: t.Literal('Senha atual incorreta'),
+    statusCode: t.Literal(400),
+  }),
+  success: t.Literal(false),
+})
+
 const internalError = t.Object(
   {
     error: t.Object(
@@ -95,25 +119,74 @@ const successDeletarCalendarios = t.Object(
   },
 )
 
-const successDeletarEstudantes = t.Object(
+/**
+ * Erro lançado quando já existe outra operação pesada (importação ou reset
+ * do sistema) em andamento — o mesmo lock global das importações.
+ */
+const concurrentError = t.Object(
+  {
+    error: t.Object({
+      code: t.Literal('IMPORTACAO_CONCORRENTE'),
+      details: t.Null({ description: 'Sem detalhes adicionais' }),
+      message: t.String({
+        description: 'Mensagem indicando operação pesada concorrente',
+        examples: [
+          'Já existe uma operação pesada em andamento (importação ou reset do sistema). Aguarde a conclusão antes de resetar o sistema.',
+        ],
+      }),
+      statusCode: t.Literal(503, { description: 'Status HTTP 503' }),
+    }),
+    success: t.Literal(false, { description: 'Indica falha na requisição' }),
+  },
+  {
+    description: 'Erro 503 quando já existe uma operação pesada em andamento',
+  },
+)
+
+const successResetarSistema = t.Object(
   {
     data: t.Object({
-      totalDeletados: Type.Integer({
-        description: 'Quantidade total de estudantes (e matrículas) deletados',
+      totalCalendarios: Type.Integer({
+        description: 'Quantidade de semestres do calendário acadêmico apagados',
+        examples: [8],
+      }),
+      totalCursos: Type.Integer({
+        description: 'Quantidade de cursos apagados',
+        examples: [12],
+      }),
+      totalEstagios: Type.Integer({
+        description: 'Quantidade de estágios apagados',
+        examples: [200],
+      }),
+      totalEstudantes: Type.Integer({
+        description: 'Quantidade de estudantes apagados',
         examples: [30],
+      }),
+      totalFrequencias: Type.Integer({
+        description: 'Quantidade de frequências apagadas',
+        examples: [90],
+      }),
+      totalMatriculas: Type.Integer({
+        description: 'Quantidade de matrículas apagadas',
+        examples: [45],
       }),
     }),
     message: t.String({ description: 'Mensagem de sucesso descritiva' }),
     success: t.Literal(true),
   },
   {
-    description: 'Resposta de sucesso da operação de resetar estudantes',
+    description: 'Resposta de sucesso da operação de reset completo do sistema',
     examples: [
       {
         data: {
-          totalDeletados: 30,
+          totalCalendarios: 8,
+          totalCursos: 12,
+          totalEstagios: 200,
+          totalEstudantes: 30,
+          totalFrequencias: 90,
+          totalMatriculas: 45,
         },
-        message: 'Todos os estudantes e suas matrículas foram deletados.',
+        message: 'Reset completo executado. Todos os dados operacionais do sistema foram apagados.',
         success: true,
       },
     ],
@@ -122,8 +195,11 @@ const successDeletarEstudantes = t.Object(
 
 /** Model Injection Pattern */
 export const ManutencaoModel = new Elysia({ name: 'ManutencaoModel' }).model({
+  concurrentError,
   internalError,
+  senhaAtualIncorretaError,
+  senhaResetSistema,
   successDeletarCalendarios,
   successDeletarCursos,
-  successDeletarEstudantes,
+  successResetarSistema,
 })

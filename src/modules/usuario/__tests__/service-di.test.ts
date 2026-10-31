@@ -236,4 +236,32 @@ describe('UsuarioService - DI com mock', () => {
       )
     })
   })
+
+  describe('validarSenhaAtual', () => {
+    it('deve validar senha correta (usado no reset do sistema)', async () => {
+      const hashAtual = await hashUserPassword('senha-antiga-123')
+      const repo = mockRepo({ findCredentialAccount: async () => ({ password: hashAtual }) })
+
+      await expect(UsuarioService.validarSenhaAtual(R.id, 'senha-antiga-123', repo)).resolves.toBe(
+        undefined,
+      )
+    })
+
+    it('deve rejeitar senha incorreta', async () => {
+      const hashAtual = await hashUserPassword('senha-antiga-123')
+      const repo = mockRepo({ findCredentialAccount: async () => ({ password: hashAtual }) })
+
+      await expect(UsuarioService.validarSenhaAtual(R.id, 'senha-errada', repo)).rejects.toThrow(
+        'Senha atual incorreta',
+      )
+    })
+
+    it('deve rejeitar quando não há conta credential', async () => {
+      const repo = mockRepo({ findCredentialAccount: async () => null })
+
+      await expect(UsuarioService.validarSenhaAtual(R.id, 'qualquer', repo)).rejects.toThrow(
+        'Senha atual incorreta',
+      )
+    })
+  })
 })

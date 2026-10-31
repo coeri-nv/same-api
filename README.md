@@ -25,19 +25,19 @@
 <summary><strong>📋 Módulos Principais</strong></summary>
 <br />
 
-| Módulo                        | Descrição                                                              | Rotas                                                                                        |
-| :---------------------------- | :--------------------------------------------------------------------- | :------------------------------------------------------------------------------------------- |
-| **👤 Estudantes**             | Gestão completa de alunos com email único, nome social e celular       | `GET/POST /estudantes` `GET/PUT/DELETE /estudantes/:id`                                      |
-| **📚 Cursos**                 | Cadastro de cursos com matriz curricular e prazos de integralização    | `GET/POST /cursos` `GET/PUT/DELETE /cursos/:id`                                              |
-| **📝 Matrículas**             | Vínculo estudante-curso com acompanhamento de progresso acadêmico      | `GET/POST /matriculas` `GET/PUT/DELETE /matriculas/:id`                                      |
-| **📊 Frequências**            | Registro de faltas por estudante, UC e período                         | `GET/POST /frequencias` `GET/PUT/DELETE /frequencias/:id`                                    |
-| **📅 Calendário**             | Períodos letivos com data de início/fim por semestre                   | `GET/POST /calendarios` `GET/PUT/DELETE /calendarios/:id`                                    |
-| **📥 Importação Matrículas**  | Importação em lote de matrículas via arquivo `.xlsx`                   | `POST /importacoes/matriculas`                                                               |
-| **📥 Importação Frequências** | Importação em lote de frequências via arquivo `.xlsx`                  | `POST /importacoes/frequencias`                                                              |
-| **🔧 Manutenção**             | Utilitários de limpeza: deletar cursos/calendários/estudantes em massa | `DELETE /manutencao/cursos` `DELETE /manutencao/calendarios` `DELETE /manutencao/estudantes` |
-| **🏥 Health Check**           | Monitoramento de saúde da API, banco e processamento                   | `GET /health`                                                                                |
-| **🔐 Autenticação**           | Login/logout via Better Auth (sessão por cookie) com role `admin`      | `POST /api/auth/sign-in/email` `POST /api/auth/sign-out` `GET /api/auth/get-session`         |
-| **📖 Documentação**           | Scalar UI interativa gerada automaticamente (desabilitada em produção) | `GET /docs`                                                                                  |
+| Módulo                        | Descrição                                                                              | Rotas                                                                                     |
+| :---------------------------- | :------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------- |
+| **👤 Estudantes**             | Gestão completa de alunos com email único, nome social e celular                       | `GET/POST /estudantes` `GET/PUT/DELETE /estudantes/:id`                                   |
+| **📚 Cursos**                 | Cadastro de cursos com matriz curricular e prazos de integralização                    | `GET/POST /cursos` `GET/PUT/DELETE /cursos/:id`                                           |
+| **📝 Matrículas**             | Vínculo estudante-curso com acompanhamento de progresso acadêmico                      | `GET/POST /matriculas` `GET/PUT/DELETE /matriculas/:id`                                   |
+| **📊 Frequências**            | Registro de faltas por estudante, UC e período                                         | `GET/POST /frequencias` `GET/PUT/DELETE /frequencias/:id`                                 |
+| **📅 Calendário**             | Períodos letivos com data de início/fim por semestre                                   | `GET/POST /calendarios` `GET/PUT/DELETE /calendarios/:id`                                 |
+| **📥 Importação Matrículas**  | Importação em lote de matrículas via arquivo `.xlsx`                                   | `POST /importacoes/matriculas`                                                            |
+| **📥 Importação Frequências** | Importação em lote de frequências via arquivo `.xlsx`                                  | `POST /importacoes/frequencias`                                                           |
+| **🔧 Manutenção**             | Utilitários de limpeza: deletar cursos/calendários em massa, reset completo do sistema | `DELETE /manutencao/cursos` `DELETE /manutencao/calendarios` `DELETE /manutencao/sistema` |
+| **🏥 Health Check**           | Monitoramento de saúde da API, banco e processamento                                   | `GET /health`                                                                             |
+| **🔐 Autenticação**           | Login/logout via Better Auth (sessão por cookie) com role `admin`                      | `POST /api/auth/sign-in/email` `POST /api/auth/sign-out` `GET /api/auth/get-session`      |
+| **📖 Documentação**           | Scalar UI interativa gerada automaticamente (desabilitada em produção)                 | `GET /docs`                                                                               |
 
 </details>
 
@@ -237,11 +237,11 @@ modules/estudante/
 
 ### 🔧 Manutenção
 
-| Método   | Rota                      | Descrição                                         |
-| :------- | :------------------------ | :------------------------------------------------ |
-| `DELETE` | `/manutencao/cursos`      | Apaga todos os cursos sem matrículas vinculadas   |
-| `DELETE` | `/manutencao/calendarios` | Apaga todos os calendários                        |
-| `DELETE` | `/manutencao/estudantes`  | Apaga todos os estudantes (cascade em matrículas) |
+| Método   | Rota                      | Descrição                                                                                                                                                                                                                     |
+| :------- | :------------------------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DELETE` | `/manutencao/cursos`      | Apaga todos os cursos sem matrículas vinculadas                                                                                                                                                                               |
+| `DELETE` | `/manutencao/calendarios` | Apaga todos os calendários                                                                                                                                                                                                    |
+| `DELETE` | `/manutencao/sistema`     | Reset TOTAL: apaga frequências, estágios, matrículas, estudantes, cursos e calendários em uma única transação — **exige a senha do admin logado** no corpo (`{ "senha": ... }`); usuários, sessões e convites são preservados |
 
 ### 🏥 Health Check
 
@@ -283,7 +283,7 @@ A API retorna respostas padronizadas para todos os erros:
 | 📦 Arquivo grande | `IMPORTACAO_ARQUIVO_MUITO_GRANDE`                                                                                                                                        | `413`       |
 | 🚦 Limite         | `RATE_LIMIT_EXCEEDED`                                                                                                                                                    | `429`       |
 | 🔒 Indisponível   | `DATABASE_UNAVAILABLE`, `IMPORTACAO_CONCORRENTE`                                                                                                                         | `503`       |
-| 🔧 Manutenção     | `MANUTENCAO_CURSOS_FAILED`, `MANUTENCAO_CALENDARIOS_FAILED`, `MANUTENCAO_ESTUDANTES_FAILED`                                                                              | `500`       |
+| 🔧 Manutenção     | `MANUTENCAO_CURSOS_FAILED`, `MANUTENCAO_CALENDARIOS_FAILED`, `MANUTENCAO_RESET_SISTEMA_FAILED`                                                                           | `500`       |
 | 💥 Genérico       | `INTERNAL_ERROR`, `*_NOT_CREATED`, `*_NOT_UPDATED`, `*_NOT_DELETED`, `IMPORTACAO_ARQUIVO_CORROMPIDO`                                                                     | `422`/`500` |
 
 > 💡 Mensagens de erro de validação são **traduzidas automaticamente para português** com descrições amigáveis sobre qual campo está incorreto e por quê.

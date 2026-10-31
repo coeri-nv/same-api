@@ -175,6 +175,19 @@ export abstract class UsuarioService {
     }
   }
 
+  /**
+   * Confirma a senha atual do usuário logado para operações destrutivas
+   * fora do módulo de perfil (ex.: reset completo do sistema). Lança
+   * `SenhaAtualIncorretaError` quando a senha não confere.
+   */
+  static async validarSenhaAtual(
+    userId: string,
+    senhaAtual: string,
+    repo: UsuarioRepoMethods = UsuarioRepository,
+  ): Promise<void> {
+    await this.verificarSenhaAtual(userId, senhaAtual, repo)
+  }
+
   private static throwCreateError(error: unknown): never {
     console.error('[UsuarioService] create error:', error)
     throw new UsuarioCreationError()

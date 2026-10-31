@@ -5,12 +5,12 @@ import { ErrorCode } from '@/errors/error-codes'
 import { HttpStatusCode } from '@/errors/http-status-codes'
 import { silenciarConsole } from '@/test-utils/silence-console'
 
-import type { CursoSemMatriculaResult } from '../dtos'
+import type { CursoSemMatriculaResult, ResetSistemaResult } from '../dtos'
 
 import {
   ManutencaoCalendariosFailedError,
   ManutencaoCursosFailedError,
-  ManutencaoEstudantesFailedError,
+  ManutencaoResetSistemaFailedError,
 } from '../errors'
 
 silenciarConsole()
@@ -18,14 +18,14 @@ silenciarConsole()
 const mockDeleteAllCalendarios = mock<() => Promise<number>>()
 const mockDeleteCursosSemMatriculas = mock<() => Promise<CursoSemMatriculaResult[]>>()
 const mockCountCursosComMatriculas = mock<() => Promise<number>>()
-const mockDeleteAllEstudantesEMatriculas = mock<() => Promise<number>>()
+const mockResetAllSistema = mock<() => Promise<ResetSistemaResult>>()
 
 mock.module('@/modules/manutencao/repository', () => ({
   ManutencaoRepository: {
     countCursosComMatriculas: mockCountCursosComMatriculas,
     deleteAllCalendarios: mockDeleteAllCalendarios,
-    deleteAllEstudantesEMatriculas: mockDeleteAllEstudantesEMatriculas,
     deleteCursosSemMatriculas: mockDeleteCursosSemMatriculas,
+    resetAllSistema: mockResetAllSistema,
   },
 }))
 
@@ -169,9 +169,9 @@ describe('ManutencaoService.deleteAllCursos catch', () => {
   })
 })
 
-describe('ManutencaoService.deleteAllEstudantesEMatriculas catch', () => {
+describe('ManutencaoService.resetSistema catch', () => {
   it('deve relançar AppError vindo do repository sem encapsular', async () => {
-    mockDeleteAllEstudantesEMatriculas.mockImplementation(() => {
+    mockResetAllSistema.mockImplementation(() => {
       throw new AppError(
         ErrorCode.VALIDATION_ERROR,
         'Erro de validação do BD',
@@ -180,66 +180,26 @@ describe('ManutencaoService.deleteAllEstudantesEMatriculas catch', () => {
       )
     })
 
-    await expect(ManutencaoService.deleteAllEstudantesEMatriculas()).rejects.toThrow(AppError)
+    await expect(ManutencaoService.resetSistema()).rejects.toThrow(AppError)
   })
 
-  it('deve encapsular Error comum como ManutencaoEstudantesFailedError', async () => {
-    mockDeleteAllEstudantesEMatriculas.mockImplementation(() => {
+  it('deve encapsular Error comum como ManutencaoResetSistemaFailedError', async () => {
+    mockResetAllSistema.mockImplementation(() => {
       throw new Error('Erro inesperado no banco')
     })
 
-    await expect(ManutencaoService.deleteAllEstudantesEMatriculas()).rejects.toThrow(
-      ManutencaoEstudantesFailedError,
+    await expect(ManutencaoService.resetSistema()).rejects.toThrow(
+      ManutencaoResetSistemaFailedError,
     )
   })
 
-  it('deve encapsular string como ManutencaoEstudantesFailedError', async () => {
-    mockDeleteAllEstudantesEMatriculas.mockImplementation(() => {
+  it('deve encapsular string como ManutencaoResetSistemaFailedError', async () => {
+    mockResetAllSistema.mockImplementation(() => {
       throw 'erro string'
     })
 
-    await expect(ManutencaoService.deleteAllEstudantesEMatriculas()).rejects.toThrow(
-      ManutencaoEstudantesFailedError,
-    )
-  })
-
-  it('deve encapsular null como ManutencaoEstudantesFailedError', async () => {
-    mockDeleteAllEstudantesEMatriculas.mockImplementation(() => {
-      throw null
-    })
-
-    await expect(ManutencaoService.deleteAllEstudantesEMatriculas()).rejects.toThrow(
-      ManutencaoEstudantesFailedError,
-    )
-  })
-
-  it('deve encapsular undefined como ManutencaoEstudantesFailedError', async () => {
-    mockDeleteAllEstudantesEMatriculas.mockImplementation(() => {
-      throw undefined
-    })
-
-    await expect(ManutencaoService.deleteAllEstudantesEMatriculas()).rejects.toThrow(
-      ManutencaoEstudantesFailedError,
-    )
-  })
-
-  it('deve encapsular objeto como ManutencaoEstudantesFailedError', async () => {
-    mockDeleteAllEstudantesEMatriculas.mockImplementation(() => {
-      throw { detail: 'erro' }
-    })
-
-    await expect(ManutencaoService.deleteAllEstudantesEMatriculas()).rejects.toThrow(
-      ManutencaoEstudantesFailedError,
-    )
-  })
-
-  it('deve encapsular número como ManutencaoEstudantesFailedError', async () => {
-    mockDeleteAllEstudantesEMatriculas.mockImplementation(() => {
-      throw 7
-    })
-
-    await expect(ManutencaoService.deleteAllEstudantesEMatriculas()).rejects.toThrow(
-      ManutencaoEstudantesFailedError,
+    await expect(ManutencaoService.resetSistema()).rejects.toThrow(
+      ManutencaoResetSistemaFailedError,
     )
   })
 })

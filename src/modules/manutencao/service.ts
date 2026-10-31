@@ -1,19 +1,21 @@
 import { AppError } from '@/errors/AppError'
+import { finishProcessing, tryStartProcessing } from '@/modules/health/processing'
 
-import type { CursoSemMatriculaResult } from './dtos'
+import type { CursoSemMatriculaResult, ResetSistemaResult } from './dtos'
 
 import {
   ManutencaoCalendariosFailedError,
   ManutencaoCursosFailedError,
-  ManutencaoEstudantesFailedError,
+  ManutencaoOperacaoConcorrenteError,
+  ManutencaoResetSistemaFailedError,
 } from './errors'
 import { ManutencaoRepository } from './repository'
 
 export interface ManutencaoRepoMethods {
   countCursosComMatriculas(): Promise<number>
   deleteAllCalendarios(): Promise<number>
-  deleteAllEstudantesEMatriculas(): Promise<number>
   deleteCursosSemMatriculas(): Promise<CursoSemMatriculaResult[]>
+  resetAllSistema(): Promise<ResetSistemaResult>
 }
 
 export abstract class ManutencaoService {
@@ -61,18 +63,36 @@ export abstract class ManutencaoService {
   }
 
   /**
-   * Apaga **todos** os registros de estudantes e suas matrículas.
+   * Reset completo do sistema: apaga TODOS os dados (frequências, estágios,
+   * matrículas, estudantes, cursos e calendários) em uma única transação.
+   *
+   * Usuários, sessões e convites são preservados. Durante toda a execução o
+   * servidor marca o lock global de processamento (mesmo das importações);
+   * se outra operação pesada estiver em andamento, o reset é abortado.
    */
-  static async deleteAllEstudantesEMatriculas(
+  static async resetSistema(
     repo: ManutencaoRepoMethods = ManutencaoRepository,
-  ): Promise<{ totalDeletados: number }> {
-    try {
-      const total = await repo.deleteAllEstudantesEMatriculas()
+  ): Promise<ResetSistemaResult> {
+    if (!tryStartProcessing('Reset completo do sistema')) {
+      throw new ManutencaoOperacaoConcorrenteError()
+    }
 
-      return { totalDeletados: total }
+    const startTime = Date.now()
+
+    try {
+      const resultado = await repo.resetAllSistema()
+
+      console.log('[Manutencao] Reset do sistema executado:', resultado)
+
+      return resultado
     } catch (error) {
       if (error instanceof AppError) throw error
-      throw this.throwEstudantesError(error)
+
+      console.error('[ManutencaoService] resetSistema error:', error)
+      throw new ManutencaoResetSistemaFailedError()
+    } finally {
+      finishProcessing()
+      console.log(`[Manutencao] Reset do sistema finalizado (${Date.now() - startTime}ms)`)
     }
   }
 
@@ -84,10 +104,5 @@ export abstract class ManutencaoService {
   private static throwCursosError(error: unknown): never {
     console.error('[ManutencaoService] deleteAllCursos error:', error)
     throw new ManutencaoCursosFailedError()
-  }
-
-  private static throwEstudantesError(error: unknown): never {
-    console.error('[ManutencaoService] deleteAllEstudantesEMatriculas error:', error)
-    throw new ManutencaoEstudantesFailedError()
   }
 }

@@ -14,11 +14,18 @@ function mock(overrides: Partial<ManutencaoRepoMethods> = {}): ManutencaoRepoMet
   return {
     countCursosComMatriculas: async () => 0,
     deleteAllCalendarios: async () => 8,
-    deleteAllEstudantesEMatriculas: async () => 30,
     deleteCursosSemMatriculas: async () => [
       { id: 'id-1', nome: 'Curso A' },
       { id: 'id-2', nome: 'Curso B' },
     ],
+    resetAllSistema: async () => ({
+      totalCalendarios: 8,
+      totalCursos: 12,
+      totalEstagios: 200,
+      totalEstudantes: 30,
+      totalFrequencias: 90,
+      totalMatriculas: 45,
+    }),
     ...overrides,
   }
 }
@@ -101,29 +108,29 @@ describe('ManutencaoService - DI com mock', () => {
     })
   })
 
-  describe('deleteAllEstudantesEMatriculas', () => {
-    it('deve deletar todos os estudantes e matrículas', async () => {
-      const result = await ManutencaoService.deleteAllEstudantesEMatriculas(mock())
-      expect(result).toEqual({ totalDeletados: 30 })
-    })
-
-    it('deve retornar zero se não há estudantes', async () => {
-      const result = await ManutencaoService.deleteAllEstudantesEMatriculas(
-        mock({ deleteAllEstudantesEMatriculas: async () => 0 }),
-      )
-      expect(result).toEqual({ totalDeletados: 0 })
+  describe('resetSistema', () => {
+    it('deve resetar todos os dados e retornar os totais por entidade', async () => {
+      const result = await ManutencaoService.resetSistema(mock())
+      expect(result).toEqual({
+        totalCalendarios: 8,
+        totalCursos: 12,
+        totalEstagios: 200,
+        totalEstudantes: 30,
+        totalFrequencias: 90,
+        totalMatriculas: 45,
+      })
     })
 
     it('deve lançar erro se o repo lançar', async () => {
       await expect(
-        ManutencaoService.deleteAllEstudantesEMatriculas(
+        ManutencaoService.resetSistema(
           mock({
-            deleteAllEstudantesEMatriculas: async () => {
+            resetAllSistema: async () => {
               throw new Error('DB error')
             },
           }),
         ),
-      ).rejects.toThrow('Erro ao resetar estudantes')
+      ).rejects.toThrow('Erro ao resetar o sistema')
     })
   })
 })
