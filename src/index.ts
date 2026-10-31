@@ -7,9 +7,11 @@ import { env } from '@/env'
 import { calendarioRoutes } from '@/modules/calendario'
 import { conviteRoutes } from '@/modules/convite'
 import { cursoRoutes } from '@/modules/curso'
+import { estagioRoutes } from '@/modules/estagio'
 import { estudanteRoutes } from '@/modules/estudante'
 import { frequenciaRoutes } from '@/modules/frequencia'
 import { healthRoutes } from '@/modules/health'
+import { importacaoEstagioRoutes } from '@/modules/importacao-estagio'
 import { importacaoFrequenciaRoutes } from '@/modules/importacao-frequencia'
 import { importacaoMatriculaRoutes } from '@/modules/importacao-matricula'
 import { manutencaoRoutes } from '@/modules/manutencao'
@@ -69,6 +71,7 @@ const app = new Elysia({
         '/calendarios*': { max: 20, window: 60000 },
         '/convites*': { max: 10, window: 60000 },
         '/cursos*': { max: 20, window: 60000 },
+        '/estagios*': { max: 20, window: 60000 },
         '/estudantes*': { max: 20, window: 60000 },
         '/frequencias*': { max: 20, window: 60000 },
         '/manutencao*': { max: 5, window: 60000 },
@@ -80,6 +83,7 @@ const app = new Elysia({
         '/calendarios*': { max: 100, window: 60000 },
         '/convites/pendente': { max: 30, window: 60000 },
         '/cursos*': { max: 100, window: 60000 },
+        '/estagios*': { max: 100, window: 60000 },
         '/estudantes*': { max: 100, window: 60000 },
         '/frequencias*': { max: 100, window: 60000 },
         '/health': { max: 200, window: 60000 },
@@ -100,6 +104,7 @@ const app = new Elysia({
         // Aceite de convite (público) e reenvio (admin) — ambos sob /convites/*
         '/convites/*': { max: 5, window: 60000 },
         '/cursos': { max: 20, window: 60000 },
+        '/estagios': { max: 20, window: 60000 },
         '/estudantes': { max: 20, window: 60000 },
         '/frequencias': { max: 20, window: 60000 },
         '/matriculas': { max: 30, window: 60000 },
@@ -111,6 +116,7 @@ const app = new Elysia({
       PUT: {
         '/calendarios*': { max: 20, window: 60000 },
         '/cursos*': { max: 20, window: 60000 },
+        '/estagios*': { max: 20, window: 60000 },
         '/estudantes*': { max: 20, window: 60000 },
         '/frequencias*': { max: 20, window: 60000 },
         '/matriculas*': { max: 20, window: 60000 },
@@ -127,6 +133,7 @@ const app = new Elysia({
   .use(estudanteRoutes)
   .use(frequenciaRoutes)
   .use(cursoRoutes)
+  .use(estagioRoutes)
   .use(matriculaRoutes)
   .use(calendarioRoutes)
   .use(conviteRoutes)
@@ -135,6 +142,7 @@ const app = new Elysia({
   .use(usuarioRoutes)
   .use(importacaoFrequenciaRoutes)
   .use(importacaoMatriculaRoutes)
+  .use(importacaoEstagioRoutes)
   .listen({
     // EXPOSE_NETWORK=true abre a API na rede; false escuta só em 127.0.0.1,
     // que atende tanto http://127.0.0.1:PORT quanto http://localhost:PORT

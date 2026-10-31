@@ -4,7 +4,7 @@ import { env } from '@/env'
 import { batchInsertWithReturning } from '@/utils/batch-insert'
 
 import { closePool, db } from './client'
-import { calendario, curso, estudante, frequencia, matricula } from './schema'
+import { calendario, curso, estagio, estudante, frequencia, matricula } from './schema'
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -344,6 +344,57 @@ const PROFESSORES = [
 const CLASSES = ['A', 'B', 'C', 'D', 'E']
 
 // ---------------------------------------------------------------------------
+// Estagios (tabela autônoma — relatório XLSX preservado como snapshot)
+// ---------------------------------------------------------------------------
+
+const TOTAL_ESTAGIOS = 80
+
+const TIPOS_ESTAGIO = ['Obrigatório', 'Não Obrigatório'] as const
+const TIPOS_ESTAGIO_WEIGHTED = [
+  { value: TIPOS_ESTAGIO[0], weight: 60 },
+  { value: TIPOS_ESTAGIO[1], weight: 40 },
+]
+
+const SITUACOES_ESTAGIO = ['Iniciado', 'Finalizado', 'Suspenso', 'Rescindido'] as const
+const SITUACOES_ESTAGIO_WEIGHTED = [
+  { value: SITUACOES_ESTAGIO[0], weight: 50 },
+  { value: SITUACOES_ESTAGIO[1], weight: 35 },
+  { value: SITUACOES_ESTAGIO[2], weight: 8 },
+  { value: SITUACOES_ESTAGIO[3], weight: 7 },
+]
+
+const CONVENIOS_ESTAGIO = [
+  'Estágio Interno - Edital nº 010/2023',
+  'Estágio Remunerado Não Obrigatório no IFMS',
+  'Estágio Não Remunerado Não Obrigatório no IFMS',
+  'Estágio Externo - Convênio Municipal de Saúde',
+  'Estágio Externo - Convênio com empresa privada',
+  'Estágio Interno - Edital nº 004/2024',
+] as const
+
+const ORIENTADORES_ESTAGIO = [
+  'Prof. Ricardo Mendes',
+  'Profª. Ana Beatriz Costa',
+  'Prof. Carlos Eduardo Oliveira',
+  'Profª. Juliana Fernandes',
+  'Prof. Marcelo Santos',
+  'Profª. Patrícia Lima',
+  'Prof. Fernando Almeida',
+  'Profª. Camila Rocha',
+  'Prof. Gustavo Barbosa',
+  'Profª. Renata Martins',
+  'Prof. Thiago Correia',
+  'Profª. Larissa Dias',
+] as const
+
+const CARGAS_HORARIAS_ESTAGIO = [
+  { value: 120, weight: 20 },
+  { value: 180, weight: 40 },
+  { value: 240, weight: 25 },
+  { value: 300, weight: 15 },
+]
+
+// ---------------------------------------------------------------------------
 // Matriculas em risco de jubilamento
 // ---------------------------------------------------------------------------
 
@@ -410,6 +461,87 @@ interface MatriculaSeedComId {
 //     primeiro + último nome. Acima de ~50.000 o loop pode começar a
 //     desacelerar devido a colisões no Set de nomes únicos.
 //   - Emails únicos garantidos via Set + fallback com uuid.
+// ---------------------------------------------------------------------------
+
+/**
+ * Gera registros de estágio fictícios, no mesmo formato do relatório XLSX
+ * de origem ("estagio.xlsx"): ID externo sequencial, curso "código - nome",
+ * tipo Obrigatório/Não Obrigatório e fechamento apenas para finalizados.
+ */
+function generateEstagios(cursos: CursoSeedComId[]): Array<{
+  cargaHoraria: null | number
+  codigoExterno: number
+  convenio: null | string
+  cursoCodigo: null | string
+  cursoNome: null | string
+  dataFechamento: null | string
+  dataInicio: string
+  dataPrevisaoEncerramento: null | string
+  estudanteNome: string
+  orientador: null | string
+  planoAtividades: boolean | null
+  situacao: string
+  tipo: string
+}> {
+  const codigosCursos = new Map(cursos.map((c, idx) => [c.id, String(idx + 96).padStart(3, '0')]))
+  const records: Array<{
+    cargaHoraria: null | number
+    codigoExterno: number
+    convenio: null | string
+    cursoCodigo: null | string
+    cursoNome: null | string
+    dataFechamento: null | string
+    dataInicio: string
+    dataPrevisaoEncerramento: null | string
+    estudanteNome: string
+    orientador: null | string
+    planoAtividades: boolean | null
+    situacao: string
+    tipo: string
+  }> = []
+
+  // ID externo sequencial a partir de 5.000, como no relatório real
+  let idExterno = 5_000
+  const currentYear = new Date().getFullYear()
+
+  for (let i = 0; i < TOTAL_ESTAGIOS; i++) {
+    const curso = faker.helpers.arrayElement(cursos)
+    idExterno += randomInt(1, 12)
+
+    const dataInicio = new Date(currentYear - randomInt(0, 2), randomInt(0, 11), randomInt(1, 28))
+    const situacao = faker.helpers.weightedArrayElement(SITUACOES_ESTAGIO_WEIGHTED)
+    const isFinalizado = situacao === 'Finalizado'
+
+    const dataPrevisao = new Date(dataInicio)
+    dataPrevisao.setMonth(dataPrevisao.getMonth() + randomInt(6, 12))
+    const dataFechamento = new Date(dataInicio)
+    dataFechamento.setMonth(dataFechamento.getMonth() + randomInt(3, 9))
+
+    records.push({
+      cargaHoraria: faker.helpers.weightedArrayElement(CARGAS_HORARIAS_ESTAGIO),
+      codigoExterno: idExterno,
+      convenio: faker.helpers.arrayElement(CONVENIOS_ESTAGIO),
+      cursoCodigo: codigosCursos.get(curso.id) ?? null,
+      cursoNome: curso.nome,
+      dataFechamento: isFinalizado ? dataFechamento.toISOString().split('T')[0] : null,
+      dataInicio: dataInicio.toISOString().split('T')[0],
+      dataPrevisaoEncerramento: dataPrevisao.toISOString().split('T')[0],
+      estudanteNome: `${faker.person.firstName()} ${faker.person.lastName()}`.toUpperCase(),
+      orientador: faker.helpers.arrayElement(ORIENTADORES_ESTAGIO),
+      planoAtividades:
+        faker.helpers.maybe(() => faker.datatype.boolean(), {
+          probability: 0.8,
+        }) ?? null,
+      situacao,
+      tipo: faker.helpers.weightedArrayElement(TIPOS_ESTAGIO_WEIGHTED),
+    })
+  }
+
+  return records
+}
+
+// ---------------------------------------------------------------------------
+// Frequencias
 // ---------------------------------------------------------------------------
 
 /**
@@ -480,10 +612,6 @@ function generateFrequencias(matriculas: MatriculaSeedComId[]): FrequenciaInsert
 
   return records
 }
-
-// ---------------------------------------------------------------------------
-// Frequencias
-// ---------------------------------------------------------------------------
 
 function generateMatriculas(estudanteIds: string[], cursos: CursoSeedComId[], count: number) {
   const usedCombinations = new Set<string>()
@@ -593,6 +721,10 @@ function generateMatriculas(estudanteIds: string[], cursos: CursoSeedComId[], co
 
   return matriculas
 }
+
+// ---------------------------------------------------------------------------
+// Estagios (gerador)
+// ---------------------------------------------------------------------------
 
 /**
  * Gera matrículas propositais de estudantes em risco de jubilamento:
@@ -777,6 +909,7 @@ async function seed() {
 
     // Clean all tables (order matters due to FK constraints)
     await db.delete(frequencia)
+    await db.delete(estagio)
     await db.delete(matricula)
     await db.delete(estudante)
     await db.delete(curso)
@@ -840,6 +973,13 @@ async function seed() {
       showProgress: true,
     })
 
+    // Seed Estagios (tabela autônoma — snapshot do relatório, sem FK)
+    const estagiosData = generateEstagios(cursosComId)
+    console.log('🧑‍💼 Inserindo estágios...')
+    const insertedEstagios = await batchInsertWithReturning(estagio, estagiosData, {
+      showProgress: true,
+    })
+
     // Resumo
     console.log('\n📊 Resumo:')
     console.log(`   Calendários: ${insertedCalendarios.length}/${calendariosData.length}`)
@@ -847,8 +987,9 @@ async function seed() {
     console.log(`   Estudantes:  ${insertedEstudantes.length}/${TOTAL_ESTUDANTES}`)
     console.log(`   Matrículas:  ${insertedMatriculas.length}/${TOTAL_MATRICULAS}`)
     console.log(`   Frequências: ${insertedFrequencias.length}/${frequenciasData.length}`)
+    console.log(`   Estágios:    ${insertedEstagios.length}/${TOTAL_ESTAGIOS}`)
     console.log(
-      `   Total de registros: ${insertedCalendarios.length + insertedCursos.length + insertedEstudantes.length + insertedMatriculas.length + insertedFrequencias.length}`,
+      `   Total de registros: ${insertedCalendarios.length + insertedCursos.length + insertedEstudantes.length + insertedMatriculas.length + insertedFrequencias.length + insertedEstagios.length}`,
     )
     console.log('')
     console.log('✅ Seed concluído com sucesso!')

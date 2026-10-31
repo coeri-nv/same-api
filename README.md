@@ -197,6 +197,16 @@ modules/estudante/
 | `PUT`    | `/frequencias/:id` | Atualiza dados da frequência        |
 | `DELETE` | `/frequencias/:id` | Remove frequência                   |
 
+### 🎓 Estágios
+
+| Método   | Rota            | Descrição                        |
+| :------- | :-------------- | :------------------------------- |
+| `GET`    | `/estagios`     | Lista todos os estágios          |
+| `GET`    | `/estagios/:id` | Busca estágio por ID             |
+| `POST`   | `/estagios`     | Cria um novo registro de estágio |
+| `PUT`    | `/estagios/:id` | Atualiza dados do estágio        |
+| `DELETE` | `/estagios/:id` | Remove estágio                   |
+
 ### 📅 Calendários
 
 | Método   | Rota               | Descrição                    |
@@ -218,6 +228,12 @@ modules/estudante/
 | Método | Rota                       | Descrição                               |
 | :----- | :------------------------- | :-------------------------------------- |
 | `POST` | `/importacoes/frequencias` | Importa frequências via arquivo `.xlsx` |
+
+### 📥 Importação de Estágios
+
+| Método | Rota                    | Descrição                            |
+| :----- | :---------------------- | :----------------------------------- |
+| `POST` | `/importacoes/estagios` | Importa estágios via arquivo `.xlsx` |
 
 ### 🔧 Manutenção
 
@@ -706,6 +722,7 @@ A rota `/docs` (e `/docs/json`) fica **desabilitada quando `NODE_ENV=production`
 | `bun run db:seed`           | 🌱 Popula banco com dados de exemplo                        |
 | `bun run gerar:matriculas`  | 📋 Gera planilha XLSX para testar importação de matrículas  |
 | `bun run gerar:frequencias` | 📊 Gera planilha XLSX para testar importação de frequências |
+| `bun run gerar:estagios`    | 🧑‍💼 Gera planilha XLSX para testar importação de estágios    |
 | `bun run lint`              | 🔍 Verifica código com ESLint                               |
 | `bun run lint:fix`          | 🔧 Corrige problemas automaticamente                        |
 | `bun run format`            | ✨ Formata código com Prettier                              |
@@ -804,12 +821,35 @@ erDiagram
         timestamp created_at
         timestamp updated_at
     }
+
+    ESTAGIO {
+        uuid id PK
+        integer codigo_externo "ID externo único do relatório"
+        varchar estudante_nome "Snapshot do nome no relatório"
+        varchar curso_codigo "Snapshot do código do curso"
+        varchar curso_nome "Snapshot do nome do curso"
+        varchar orientador "Snapshot do orientador"
+        varchar convenio "Convênio (opcional)"
+        varchar tipo "Obrigatório | Não Obrigatório"
+        date data_inicio
+        date data_previsao_encerramento "Opcional"
+        date data_fechamento "Opcional"
+        boolean plano_atividades "Lançamento do plano (Sim/Não)"
+        varchar situacao "Padrão: Iniciado"
+        integer carga_horaria "Carga horária (opcional)"
+        timestamp created_at
+        timestamp updated_at
+    }
 ```
+
+> ℹ️ A tabela `estagio` é um **snapshot autônomo** do relatório de estágios —
+> não possui FKs; a regra de unicidade é o `codigo_externo`.
 
 ### 🔑 Índices Únicos
 
 - `estudante.email` — Email único por estudante
 - `frequencia(matricula_id + unidade_curricular)` — Cada matrícula só pode ter uma frequência por unidade curricular
+- `estagio.codigo_externo` — ID externo único do relatório de origem
 - `curso(nome + matriz_vinculo)` — Combinação única de nome e matriz
 - `calendario.semestre` — Semestre único (ex: "2026/1")
 - `matricula.codigo_matricula` — Código único de matrícula
@@ -819,7 +859,7 @@ erDiagram
 
 ## 📥 Fluxo de Importação
 
-O sistema possui dois módulos de importação via XLSX que **dependem um do outro**:
+O sistema possui três módulos de importação via XLSX. Os de **matrículas e frequências dependem um do outro**; o de **estágios é autônomo**:
 
 ```mermaid
 flowchart LR
@@ -839,12 +879,25 @@ flowchart LR
         G["🗑️ Deleta frequências anteriores<br>🔍 Busca matrícula pelo código<br>🆕 Cria frequências"]
     end
 
+    subgraph ESTAGIO["Importação de Estágios"]
+        H["🧑‍💼 gerar:estagios<br>Gera XLSX de estágios"]
+        I["📥 POST /importacoes/estagios<br>Processa o arquivo"]
+        J["🗑️ Deleta estágios anteriores<br>🆕 Cria estágios (tabela autônoma, sem FK)"]
+    end
+
+    subgraph ESTAGIO["Importação de Estágios"]
+        H["📥 POST /importacoes/estagios<br>Processa o arquivo"]
+        I["🗑️ Deleta estágios anteriores<br>🆕 Cria estágios (snapshot autônomo)"]
+    end
+
     A -->|cria cursos e estudantes| B
     B --> C
     C --> D
     D -->|estudantes + matrículas criadas| E
     E --> F
     F --> G
+
+    H --> I
 ```
 
 ### 🔗 Dependência entre os módulos
@@ -855,6 +908,8 @@ flowchart LR
 | de Matrículas      | (cria tudo do zero)                 | (apaga e recria tudo)           |
 | **Importação**     | **Matrículas existentes** (o código | **Frequências** (adiciona)      |
 | **de Frequências** | fornece estudante + curso)          | (apaga frequências anteriores)  |
+| **Importação**     | Nenhum — snapshot autônomo          | **Estágios** (apaga e recria)   |
+| **de Estágios**    | do relatório                        |                                 |
 
 > ⚠️ **A importação de frequências NÃO cria estudantes, cursos ou matrículas.**
 > Ela resolve a **matrícula pelo código** — o código é a fonte da verdade do
@@ -874,6 +929,10 @@ bun run gerar:matriculas -- 500
 # 3. Gera uma planilha de frequências com base nos estudantes existentes
 bun run gerar:frequencias -- 500
 # (enviar o arquivo via POST /importacoes/frequencias)
+
+# 4. Gera uma planilha de estágios no formato do estagio.xlsx real (opcional)
+bun run gerar:estagios -- 500
+# (enviar o arquivo via POST /importacoes/estagios)
 ```
 
 ### 🧠 Regras de negócio durante a importação
@@ -894,11 +953,20 @@ bun run gerar:frequencias -- 500
 5. ✅ Se todas as referências forem válidas → cria o registro de frequência
 6. 📋 Resposta da importação inclui resumo (contagens) e erros de linha (se houver)
 
+**Importação de estágios:**
+
+1. ✅ Valida que o arquivo contém as **colunas exatas** do modelo `estagios.xlsx` (colunas desconhecidas são rejeitadas)
+2. 🔥 Apaga **todos** os estágios anteriores (substituição completa)
+3. 🔑 O `id` do relatório é a chave de negócio do estágio e é armazenado como `codigo_externo` (único)
+4. ❗ Mesmo `id` repetido dentro da própria planilha → erro de linha (importação continua)
+5. 📦 As colunas "Campus", "Situ. Curso" e "Ações" são aceitas, mas **não são persistidas** (artefatos da origem)
+6. 📋 Resposta da importação inclui resumo (contagens) e erros de linha (se houver)
+
 ### 🔒 Concorrência entre importações
 
-As importações de **matrículas** e de **frequências** compartilham um **lock global** — apenas **uma importação por vez** em todo o sistema, independentemente do módulo.
+As três importações (**matrículas**, **frequências** e **estágios**) compartilham um **lock global** — apenas **uma importação por vez** em todo o sistema, independentemente do módulo.
 
-- Enquanto uma importação estiver em andamento, uma nova requisição de qualquer um dos dois módulos recebe `503 IMPORTACAO_CONCORRENTE`
+- Enquanto uma importação estiver em andamento, uma nova requisição de qualquer um dos três módulos recebe `503 IMPORTACAO_CONCORRENTE`
 - Durante o processamento, as rotas de CRUD também respondem `503` (db-guard); `/health` e `/docs` permanecem liberados
 - O lock é **em memória (por processo)** — o PM2 roda com instância única, então vale como garantia global; para múltiplas instâncias seria necessário um lock distribuído (ex.: advisory lock do PostgreSQL)
 
@@ -989,6 +1057,7 @@ A API implementa rate limiting por IP, método HTTP e rota:
 | `GET`        | `/health`            | 200 req   | 1 minuto |
 | `GET`        | `/calendario*`       | 100 req   | 1 minuto |
 | `GET`        | `/curso*`            | 100 req   | 1 minuto |
+| `GET`        | `/estagio*`          | 100 req   | 1 minuto |
 | `GET`        | `/estudante*`        | 100 req   | 1 minuto |
 | `GET`        | `/matricula*`        | 100 req   | 1 minuto |
 | `GET`        | Demais rotas         | 100 req   | 1 minuto |

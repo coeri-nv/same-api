@@ -4,6 +4,7 @@ import { createInsertSchema, createSelectSchema, createUpdateSchema } from 'driz
 import {
   calendario as calendarioTable,
   curso as cursoTable,
+  estagio as estagioTable,
   estudante as estudanteTable,
   frequencia as frequenciaTable,
   matricula as matriculaTable,
@@ -948,3 +949,311 @@ const _frequenciaUpdate = createUpdateSchema(frequenciaTable, {
 })
 
 export const frequenciaUpdateSchema = T.Omit(_frequenciaUpdate, ['id', 'createdAt', 'updatedAt'])
+
+// ---------------------------------------------------------------------------
+// Estágio
+// ---------------------------------------------------------------------------
+
+export const estagioSelectSchema = createSelectSchema(estagioTable, {
+  ...ID,
+  cargaHoraria: T.Union([
+    T.Integer({
+      description: 'Carga horária do estágio (horas)',
+      examples: [180],
+    }),
+    T.Null({ description: 'Carga horária não informada' }),
+  ]),
+  codigoExterno: T.Integer({
+    description: 'ID externo do estágio no relatório de origem (chave de negócio única)',
+    examples: [8112],
+  }),
+  convenio: T.Union([
+    T.String({
+      description: 'Convênio do estágio',
+      examples: ['Estágio Interno - Edital nº 010/2023'],
+    }),
+    T.Null(),
+  ]),
+  cursoCodigo: T.Union([
+    T.String({ description: 'Código do curso no relatório', examples: ['098'] }),
+    T.Null(),
+  ]),
+  cursoNome: T.Union([
+    T.String({
+      description: 'Nome do curso no relatório (sem vínculo com a tabela curso)',
+      examples: ['Técnico em Informática para Internet'],
+    }),
+    T.Null(),
+  ]),
+  dataFechamento: T.Union([
+    T.String({ description: 'Data de fechamento (YYYY-MM-DD)', examples: ['2023-11-27'] }),
+    T.Null({ description: 'Estágio ainda não fechado' }),
+  ]),
+  dataInicio: T.String({
+    description: 'Data de início (YYYY-MM-DD)',
+    examples: ['2023-03-20'],
+    format: 'date',
+  }),
+  dataPrevisaoEncerramento: T.Union([
+    T.String({
+      description: 'Data de previsão de encerramento (YYYY-MM-DD)',
+      examples: ['2023-06-09'],
+    }),
+    T.Null({ description: 'Previsão de encerramento não informada' }),
+  ]),
+  estudanteNome: T.Union([
+    T.String({
+      description: 'Nome do estudante no relatório (sem vínculo com a tabela estudante)',
+      examples: ['JOE DOE'],
+    }),
+    T.Null(),
+  ]),
+  orientador: T.Union([
+    T.String({ description: 'Nome do orientador', examples: ['PAULO'] }),
+    T.Null(),
+  ]),
+  planoAtividades: T.Union([
+    T.Boolean({
+      description: 'Lançamento do plano de atividades avaliação ("Sim" do relatório)',
+      examples: [true],
+    }),
+    T.Null({ description: 'Não informado no relatório' }),
+  ]),
+  situacao: T.String({
+    description: 'Situação do estágio no relatório',
+    examples: ['Finalizado'],
+  }),
+  tipo: T.String({
+    description: 'Tipo do estágio',
+    examples: ['Obrigatório'],
+  }),
+  ...TIMESTAMPS_SELECT,
+})
+
+const _estagioInsert = createInsertSchema(estagioTable, {
+  cargaHoraria: T.Optional(
+    T.Integer({
+      description: 'Carga horária do estágio (horas)',
+      examples: [180],
+      minimum: 0,
+    }),
+  ),
+  codigoExterno: T.Integer({
+    description: 'ID externo do estágio no relatório de origem (deve ser único)',
+    examples: [8112],
+    minimum: 1,
+  }),
+  convenio: T.Optional(
+    T.Union([
+      T.String({
+        description: 'Convênio do estágio',
+        examples: ['Estágio Interno - Edital nº 010/2023'],
+        maxLength: 255,
+      }),
+      T.Null(),
+    ]),
+  ),
+  cursoCodigo: T.Optional(
+    T.Union([
+      T.String({
+        description: 'Código do curso no relatório',
+        examples: ['098'],
+        maxLength: 10,
+      }),
+      T.Null(),
+    ]),
+  ),
+  cursoNome: T.Optional(
+    T.Union([
+      T.String({
+        description: 'Nome do curso no relatório',
+        examples: ['Técnico em Informática para Internet'],
+        maxLength: 255,
+      }),
+      T.Null(),
+    ]),
+  ),
+  dataFechamento: T.Optional(
+    T.Union([
+      T.String({
+        description: 'Data de fechamento (YYYY-MM-DD)',
+        examples: ['2023-11-27'],
+        format: 'date',
+      }),
+      T.Null(),
+    ]),
+  ),
+  dataInicio: T.String({
+    description: 'Data de início (YYYY-MM-DD)',
+    examples: ['2023-03-20'],
+    format: 'date',
+  }),
+  dataPrevisaoEncerramento: T.Optional(
+    T.Union([
+      T.String({
+        description: 'Data de previsão de encerramento (YYYY-MM-DD)',
+        examples: ['2023-06-09'],
+        format: 'date',
+      }),
+      T.Null(),
+    ]),
+  ),
+  estudanteNome: T.String({
+    description: 'Nome do estudante no relatório',
+    examples: ['JOE DOE'],
+    maxLength: 255,
+    minLength: 1,
+  }),
+  orientador: T.Optional(
+    T.Union([
+      T.String({
+        description: 'Nome do orientador',
+        examples: ['PAULO'],
+        maxLength: 255,
+      }),
+      T.Null(),
+    ]),
+  ),
+  planoAtividades: T.Optional(
+    T.Union([
+      T.Boolean({
+        description: 'Lançamento do plano de atividades avaliação',
+        examples: [true],
+      }),
+      T.Null(),
+    ]),
+  ),
+  situacao: T.Optional(
+    T.String({
+      description: 'Situação do estágio no relatório (padrão: Iniciado)',
+      examples: ['Finalizado'],
+      maxLength: 50,
+    }),
+  ),
+  tipo: T.String({
+    description: 'Tipo do estágio (ex.: Obrigatório, Não Obrigatório)',
+    examples: ['Obrigatório'],
+    maxLength: 50,
+    minLength: 1,
+  }),
+})
+
+export const estagioInsertSchema = T.Omit(_estagioInsert, ['id', 'createdAt', 'updatedAt'])
+
+const _estagioUpdate = createUpdateSchema(estagioTable, {
+  cargaHoraria: T.Optional(
+    T.Integer({
+      description: 'Nova carga horária do estágio (horas)',
+      examples: [240],
+      minimum: 0,
+    }),
+  ),
+  codigoExterno: T.Optional(
+    T.Integer({
+      description: 'Novo ID externo do relatório (deve permanecer único)',
+      examples: [8113],
+      minimum: 1,
+    }),
+  ),
+  convenio: T.Optional(
+    T.Union([
+      T.String({
+        description: 'Novo convênio do estágio',
+        examples: ['Estágio Externo - Edital nº 011/2024'],
+        maxLength: 255,
+      }),
+      T.Null(),
+    ]),
+  ),
+  cursoCodigo: T.Optional(
+    T.Union([
+      T.String({
+        description: 'Novo código do curso no relatório',
+        examples: ['097'],
+        maxLength: 10,
+      }),
+      T.Null(),
+    ]),
+  ),
+  cursoNome: T.Optional(
+    T.Union([
+      T.String({
+        description: 'Novo nome do curso no relatório',
+        examples: ['Técnico em Informática para Internet'],
+        maxLength: 255,
+      }),
+      T.Null(),
+    ]),
+  ),
+  dataFechamento: T.Optional(
+    T.Union([
+      T.String({
+        description: 'Nova data de fechamento (YYYY-MM-DD)',
+        examples: ['2023-12-01'],
+        format: 'date',
+      }),
+      T.Null(),
+    ]),
+  ),
+  dataInicio: T.Optional(
+    T.String({
+      description: 'Nova data de início (YYYY-MM-DD)',
+      examples: ['2023-04-01'],
+      format: 'date',
+    }),
+  ),
+  dataPrevisaoEncerramento: T.Optional(
+    T.Union([
+      T.String({
+        description: 'Nova data de previsão de encerramento (YYYY-MM-DD)',
+        examples: ['2023-07-01'],
+        format: 'date',
+      }),
+      T.Null(),
+    ]),
+  ),
+  estudanteNome: T.Optional(
+    T.String({
+      description: 'Novo nome do estudante no relatório',
+      examples: ['JANE DOE'],
+      maxLength: 255,
+      minLength: 1,
+    }),
+  ),
+  orientador: T.Optional(
+    T.Union([
+      T.String({
+        description: 'Novo orientador',
+        examples: ['MARIA'],
+        maxLength: 255,
+      }),
+      T.Null(),
+    ]),
+  ),
+  planoAtividades: T.Optional(
+    T.Union([
+      T.Boolean({
+        description: 'Novo lançamento do plano de atividades avaliação',
+        examples: [false],
+      }),
+      T.Null(),
+    ]),
+  ),
+  situacao: T.Optional(
+    T.String({
+      description: 'Nova situação do estágio no relatório',
+      examples: ['Iniciado'],
+      maxLength: 50,
+    }),
+  ),
+  tipo: T.Optional(
+    T.String({
+      description: 'Novo tipo do estágio',
+      examples: ['Não Obrigatório'],
+      maxLength: 50,
+      minLength: 1,
+    }),
+  ),
+})
+
+export const estagioUpdateSchema = T.Omit(_estagioUpdate, ['id', 'createdAt', 'updatedAt'])

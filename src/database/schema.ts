@@ -3,6 +3,7 @@ import {
   boolean,
   date,
   decimal,
+  index,
   integer,
   pgTable,
   smallint,
@@ -349,6 +350,78 @@ export const frequenciaRelations = relations(frequencia, ({ one }) => ({
   }),
 }))
 
+// ---------------------------------------------------------------------------
+// Estágios
+// ---------------------------------------------------------------------------
+
+/**
+ * Registro de estágio importado do relatório XLSX do sistema de origem.
+ *
+ * Tabela AUTÔNOMA: a planilha de origem não fornece identificadores únicos
+ * (e-mail, código de matrícula) para vincular com estudante/curso/matricula,
+ * então os dados do relatório são preservados como snapshot textual, sem FK.
+ * A unicidade fica por `codigoExterno` (ID do relatório), que também é a
+ * chave de idempotência da importação (reimportar atualiza, não duplica).
+ */
+export const estagio = pgTable(
+  'estagio',
+  {
+    cargaHoraria: smallint('carga_horaria'),
+
+    /** ID externo do relatório — chave de idempotência da importação. */
+    codigoExterno: integer('codigo_externo').notNull(),
+
+    convenio: varchar('convenio', { length: 255 }),
+
+    createdAt: timestamp('created_at', {
+      mode: 'date',
+      withTimezone: true,
+    })
+      .defaultNow()
+      .notNull(),
+
+    /** Snapshot: código do curso no relatório (ex.: "098"). */
+    cursoCodigo: varchar('curso_codigo', { length: 10 }),
+
+    /** Snapshot: nome do curso no relatório. */
+    cursoNome: varchar('curso_nome', { length: 255 }),
+
+    dataFechamento: date('data_fechamento', { mode: 'string' }),
+
+    dataInicio: date('data_inicio', { mode: 'string' }).notNull(),
+
+    dataPrevisaoEncerramento: date('data_previsao_encerramento', { mode: 'string' }),
+
+    /** Snapshot: nome do estudante no relatório (sem e-mail na origem). */
+    estudanteNome: varchar('estudante_nome', { length: 255 }),
+
+    id: uuid('id')
+      .$defaultFn(() => uuidv7())
+      .primaryKey(),
+
+    orientador: varchar('orientador', { length: 255 }),
+
+    /** "Sim" do relatório (célula vazia = null). */
+    planoAtividades: boolean('plano_atividades'),
+
+    situacao: varchar('situacao', { length: 50 }).notNull().default('Iniciado'),
+
+    tipo: varchar('tipo', { length: 50 }).notNull(),
+
+    updatedAt: timestamp('updated_at', {
+      mode: 'date',
+      withTimezone: true,
+    })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex('estagio_codigo_externo_idx').on(table.codigoExterno),
+    index('estagio_curso_codigo_idx').on(table.cursoCodigo),
+    index('estagio_estudante_nome_idx').on(table.estudanteNome),
+  ],
+)
+
 export const table = {
   account,
   accountRelations,
@@ -357,6 +430,7 @@ export const table = {
   conviteRelations,
   curso,
   cursoRelations,
+  estagio,
   estudante,
   estudanteRelations,
   frequencia,

@@ -57,7 +57,11 @@ pnpm-workspace.yaml
 # XLSX gerado pelos scripts de geração
 matriculas_para_importar*.xlsx
 frequencias_para_importar*.xlsx
+estagios_para_importar*.xlsx
 ~$*.xlsx
+
+# Lock de edição do LibreOffice (ex.: .~lock.estagio.xlsx#)
+.~lock.*#
 
 # PM2
 logs/
