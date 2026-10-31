@@ -21,10 +21,14 @@ import { env } from '@/env'
  * múltiplas instâncias no futuro, migrar para secondaryStorage (ex.: Redis)
  * para compartilhar os buckets.
  *
- * Sessão: defaults do Better Auth (sem config explícita) — "lembrar"
- * (rememberMe: true) → 7 dias com renovação deslizante a cada 1 dia
- * (updateAge); sem "lembrar" → 24h fixas. Documentado aqui para não ser
- * confundido com ausência de expiração.
+ * Sessão: configuração explícita (antes dependia dos defaults do Better
+ * Auth 1.6.29; foi fixada em config para blindar contra mudança silenciosa
+ * de default em upgrades da lib). "Lembrar" (rememberMe: true) → 7 dias (expiresIn) com
+ * renovação deslizante a cada 1 dia (updateAge); sem "lembrar" → 24h fixas
+ * e cookie de sessão do navegador (comportamento interno da lib,
+ * rememberMe === false — não configurável; ver createSession em
+ * dist/db/internal-adapter.mjs). Documentado aqui para não ser confundido
+ * com ausência de expiração.
  *
  * IP do cliente: o rate limit confia no header X-Forwarded-For apenas quando
  * a conexão veio de um proxy de confiança (loopback — proxy do Next.js em
@@ -59,6 +63,13 @@ export const auth = betterAuth({
     window: 60,
   },
   secret: env.BETTER_AUTH_SECRET,
+  session: {
+    // 7 dias de duração total da sessão (padrão até 1.6.29), renovada
+    // deslizantemente enquanto houver uso a cada updateAge.
+    expiresIn: 604800,
+    // Renovação deslizante a cada 1 dia de uso.
+    updateAge: 86400,
+  },
   trustedOrigins: env.BETTER_AUTH_TRUSTED_ORIGINS,
   user: {
     additionalFields: {
