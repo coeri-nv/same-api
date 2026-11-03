@@ -341,7 +341,7 @@ if pm2 show same-api 2>/dev/null | grep -q "online"; then
   echo -e "${GREEN}${BOLD}╚═══════════════════════════════════════════════════╝${NC}"
   echo ""
   echo -e "  ${CYAN}URL:${NC}      http://localhost:${PORT_PROD}"
-  echo -e "  ${CYAN}Docs:${NC}     http://localhost:${PORT_PROD}/docs"
+  echo -e "  ${CYAN}Docs:${NC}     desabilitado em produção (NODE_ENV=production)"
   echo -e "  ${CYAN}Health:${NC}   http://localhost:${PORT_PROD}/health"
   if [ "$EXPOSE_NETWORK" = "false" ]; then
     echo -e "  ${CYAN}Modo:${NC}     ${YELLOW}${BOLD}APENAS ESTA MÁQUINA${NC} (EXPOSE_NETWORK=false)"

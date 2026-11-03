@@ -49,12 +49,13 @@ const app = new Elysia({
           title: 'SAME API',
           version: '1.0.0',
         },
-        servers: [
-          {
-            description: env.NODE_ENV === 'production' ? 'Production' : 'Development',
-            url: `http://localhost:${env.PORT}`,
-          },
-        ],
+        // Sem "servers" no spec: o Scalar resolve os requests de teste contra a
+        // origem da própria página (same-origin, sem CORS), então o "Try it"
+        // funciona tanto por localhost quanto por IP/domínio. Antes, a URL fixa
+        // http://localhost:PORT fazia o docs aberto por IP testar o localhost
+        // do navegador ("Failed to fetch"). Consumidores externos do /docs/json
+        // importam sem URL base — caso raro e dev-only (docs nem montam em
+        // produção, ver docsHabilitado).
       },
       // A documentação é restrita a ambientes não-produção: em produção o
       // plugin não monta /docs (GET e /docs/json respondem 404), evitando
