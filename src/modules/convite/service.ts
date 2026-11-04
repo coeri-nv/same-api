@@ -184,7 +184,11 @@ export abstract class ConviteService {
     email: string,
     repo: ConviteRepoMethods = ConviteRepository,
   ): Promise<null | { email: string }> {
-    const pendente = await repo.findByEmail(email)
+    // Mesma normalização de criarConvite: os convites são gravados com o
+    // e-mail em minúsculas — sem isso, uma consulta em maiúsculas (ou com
+    // espaços) não encontraria um convite existente
+    const emailNormalizado = email.toLowerCase().trim()
+    const pendente = await repo.findByEmail(emailNormalizado)
 
     return pendente ? { email: pendente.email } : null
   }

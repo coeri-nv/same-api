@@ -231,4 +231,16 @@ describe('ConviteService.verificarConvitePendente', () => {
     const result = await ConviteService.verificarConvitePendente('outro@test.com', mockRepo())
     expect(result).toBeNull()
   })
+
+  // Os convites são gravados com e-mail normalizado (minúsculas) — a consulta
+  // em maiúsculas ou com espaços tem que encontrar o mesmo convite
+  it('deve normalizar o e-mail da consulta (maiúsculas e espaços)', async () => {
+    const repo = mockRepo({
+      findByEmail: mock<(email: string) => Promise<ConviteResponseDTO | null>>(async () => CONVITE),
+    })
+    const result = await ConviteService.verificarConvitePendente('  FULANO@TEST.COM ', repo)
+
+    expect(result).toEqual({ email: CONVITE.email })
+    expect(repo.findByEmail.mock.calls[0]?.[0]).toBe('fulano@test.com')
+  })
 })
