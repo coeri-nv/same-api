@@ -13,7 +13,7 @@
 
 <hr />
 
-**Uma API REST moderna e performática para gestão acadêmica** — construída com Bun + Elysia, TypeScript strict e PostgreSQL, oferecendo CRUD completo de **estudantes, cursos, matrículas, frequências** e calendários acadêmicos, com importação em lote via planilhas XLSX.
+**Uma API REST moderna e performática para gestão acadêmica** — construída com Bun + Elysia, TypeScript strict e PostgreSQL, oferecendo CRUD completo de **estudantes, cursos, matrículas, frequências, estágios** e calendários acadêmicos, com importação em lote via planilhas XLSX.
 
 </div>
 
@@ -25,19 +25,24 @@
 <summary><strong>📋 Módulos Principais</strong></summary>
 <br />
 
-| Módulo                        | Descrição                                                                              | Rotas                                                                                     |
-| :---------------------------- | :------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------- |
-| **👤 Estudantes**             | Gestão completa de alunos com email único, nome social e celular                       | `GET/POST /estudantes` `GET/PUT/DELETE /estudantes/:id`                                   |
-| **📚 Cursos**                 | Cadastro de cursos com matriz curricular e prazos de integralização                    | `GET/POST /cursos` `GET/PUT/DELETE /cursos/:id`                                           |
-| **📝 Matrículas**             | Vínculo estudante-curso com acompanhamento de progresso acadêmico                      | `GET/POST /matriculas` `GET/PUT/DELETE /matriculas/:id`                                   |
-| **📊 Frequências**            | Registro de faltas por estudante, UC e período                                         | `GET/POST /frequencias` `GET/PUT/DELETE /frequencias/:id`                                 |
-| **📅 Calendário**             | Períodos letivos com data de início/fim por semestre                                   | `GET/POST /calendarios` `GET/PUT/DELETE /calendarios/:id`                                 |
-| **📥 Importação Matrículas**  | Importação em lote de matrículas via arquivo `.xlsx`                                   | `POST /importacoes/matriculas`                                                            |
-| **📥 Importação Frequências** | Importação em lote de frequências via arquivo `.xlsx`                                  | `POST /importacoes/frequencias`                                                           |
-| **🔧 Manutenção**             | Utilitários de limpeza: deletar cursos/calendários em massa, reset completo do sistema | `DELETE /manutencao/cursos` `DELETE /manutencao/calendarios` `DELETE /manutencao/sistema` |
-| **🏥 Health Check**           | Monitoramento de saúde da API, banco e processamento                                   | `GET /health`                                                                             |
-| **🔐 Autenticação**           | Login/logout via Better Auth (sessão por cookie) com role `admin`                      | `POST /api/auth/sign-in/email` `POST /api/auth/sign-out` `GET /api/auth/get-session`      |
-| **📖 Documentação**           | Scalar UI interativa gerada automaticamente (desabilitada em produção)                 | `GET /docs`                                                                               |
+| Módulo                        | Descrição                                                                              | Rotas                                                                                                |
+| :---------------------------- | :------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------- |
+| **👤 Estudantes**             | Gestão completa de alunos com email único, nome social e celular                       | `GET/POST /estudantes` `GET/PUT/DELETE /estudantes/:id`                                              |
+| **📚 Cursos**                 | Cadastro de cursos com matriz curricular e prazos de integralização                    | `GET/POST /cursos` `GET/PUT/DELETE /cursos/:id`                                                      |
+| **📝 Matrículas**             | Vínculo estudante-curso com acompanhamento de progresso acadêmico                      | `GET/POST /matriculas` `GET/PUT/DELETE /matriculas/:id`                                              |
+| **📊 Frequências**            | Registro de faltas por estudante, UC e período                                         | `GET/POST /frequencias` `GET/PUT/DELETE /frequencias/:id`                                            |
+| **🎓 Estágios**               | Relatórios de estágio (snapshot autônomo) com tipo, convênio e prazos                  | `GET/POST /estagios` `GET/PUT/DELETE /estagios/:id`                                                  |
+| **📅 Calendário**             | Períodos letivos com data de início/fim por semestre                                   | `GET/POST /calendarios` `GET/PUT/DELETE /calendarios/:id`                                            |
+| **📥 Importação Matrículas**  | Importação em lote de matrículas via arquivo `.xlsx`                                   | `POST /importacoes/matriculas`                                                                       |
+| **📥 Importação Frequências** | Importação em lote de frequências via arquivo `.xlsx`                                  | `POST /importacoes/frequencias`                                                                      |
+| **📥 Importação Estágios**    | Importação em lote de estágios via arquivo `.xlsx`                                     | `POST /importacoes/estagios`                                                                         |
+| **👤 Perfil**                 | Dados da sessão logada, troca de senha (revoga outras sessões) e logout                | `GET/PUT /perfil` `POST /perfil/senha`                                                               |
+| **👥 Usuários**               | Gestão de usuários do sistema (roles)                                                  | `GET/POST /usuarios` `GET/PUT/DELETE /usuarios/:id`                                                  |
+| **✉️ Convites**               | Convites de colaboração: criação, listagem, reenvio, aceite e revogação                | `GET/POST /convites` `GET /convites/pendente` `POST /convites/:id/reenviar` `POST /convites/aceitar` |
+| **🔧 Manutenção**             | Utilitários de limpeza: deletar cursos/calendários em massa, reset completo do sistema | `DELETE /manutencao/cursos` `DELETE /manutencao/calendarios` `DELETE /manutencao/sistema`            |
+| **🏥 Health Check**           | Monitoramento de saúde da API, banco e processamento                                   | `GET /health`                                                                                        |
+| **🔐 Autenticação**           | Login/logout via Better Auth (sessão por cookie) com role `admin`                      | `POST /api/auth/sign-in/email` `POST /api/auth/sign-out` `GET /api/auth/get-session`                 |
+| **📖 Documentação**           | Scalar UI interativa gerada automaticamente (desabilitada em produção)                 | `GET /docs`                                                                                          |
 
 </details>
 
@@ -106,16 +111,20 @@ same-api/
 │   ├── database/           # Schema Drizzle, cliente PostgreSQL, auth-schema e seed
 │   ├── errors/             # Error codes, HTTP status codes e AppError
 │   ├── modules/            # Módulos de negócio (DDD-like)
-│   │   ├── calendario/     #   📅 CRUD de calendários
-│   │   ├── curso/          #   📚 CRUD de cursos
-│   │   ├── estudante/      #   👤 CRUD de estudantes
-│   │   ├── frequencia/     #   📊 CRUD de frequências
-│   │   ├── health/         #   🏥 Health check
-│   │   ├── importacao-frequencia/  # 📥 Importação XLSX de frequências
-│   │   ├── importacao-matricula/   # 📥 Importação XLSX de matrículas
-│   │   ├── manutencao/     #   🔧 Utilitários de manutenção
-│   │   ├── matricula/      #   📝 CRUD de matrículas
-│   │   └── ...
+│   │   ├── calendario/             #   📅 CRUD de calendários
+│   │   ├── convite/                #   ✉️ Convites de colaboração
+│   │   ├── curso/                  #   📚 CRUD de cursos
+│   │   ├── estagio/                #   🎓 CRUD de estágios
+│   │   ├── estudante/              #   👤 CRUD de estudantes
+│   │   ├── frequencia/             #   📊 CRUD de frequências
+│   │   ├── health/                 #   🏥 Health check
+│   │   ├── importacao-estagio/     #   📥 Importação XLSX de estágios
+│   │   ├── importacao-frequencia/  #   📥 Importação XLSX de frequências
+│   │   ├── importacao-matricula/   #   📥 Importação XLSX de matrículas
+│   │   ├── manutencao/             #   🔧 Utilitários de manutenção
+│   │   ├── matricula/              #   📝 CRUD de matrículas
+│   │   ├── perfil/                 #   👤 Perfil do usuário logado
+│   │   └── usuario/                #   👥 Gestão de usuários
 │   ├── plugins/            # Plugins Elysia (auth, auth-guard, rate-limit, DB guard, error handler)
 │   ├── test-utils/         # Helpers compartilhados de teste (silêncio de console)
 │   ├── validation/         # Schemas Drizzle-TypeBox, sanitize, validadores
@@ -882,12 +891,7 @@ flowchart LR
     subgraph ESTAGIO["Importação de Estágios"]
         H["🧑‍💼 gerar:estagios<br>Gera XLSX de estágios"]
         I["📥 POST /importacoes/estagios<br>Processa o arquivo"]
-        J["🗑️ Deleta estágios anteriores<br>🆕 Cria estágios (tabela autônoma, sem FK)"]
-    end
-
-    subgraph ESTAGIO["Importação de Estágios"]
-        H["📥 POST /importacoes/estagios<br>Processa o arquivo"]
-        I["🗑️ Deleta estágios anteriores<br>🆕 Cria estágios (snapshot autônomo)"]
+        J["🗑️ Deleta estágios anteriores<br>🆕 Cria estágios (snapshot autônomo)"]
     end
 
     A -->|cria cursos e estudantes| B
@@ -898,6 +902,7 @@ flowchart LR
     F --> G
 
     H --> I
+    I --> J
 ```
 
 ### 🔗 Dependência entre os módulos
@@ -1112,7 +1117,7 @@ src/modules/{modulo}/__tests__/
 └── catch.test.ts        # Testes de exceções capturadas
 ```
 
-**Módulos com testes:** `calendario`, `curso`, `estudante`, `frequencia`, `health`, `importacao-frequencia`, `importacao-matricula`, `manutencao`, `matricula` + `constants`, `plugins`, `utils`, `validation` e `env` (raiz).
+**Módulos com testes:** `calendario`, `convite`, `curso`, `estagio`, `estudante`, `frequencia`, `health`, `importacao-estagio`, `importacao-frequencia`, `importacao-matricula`, `manutencao`, `matricula`, `usuario` + `constants`, `plugins`, `utils`, `validation` e `env` (raiz).
 
 ---
 
