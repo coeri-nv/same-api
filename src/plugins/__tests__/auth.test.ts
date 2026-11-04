@@ -72,3 +72,40 @@ describe('authPlugin - endpoints nativos do Better Auth bloqueados', () => {
     expect(mockHandler).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('authPlugin - rotas fora de /api/auth', () => {
+  // Regressão do mount sem caminho: o wildcard `ALL /*` capturava rota
+  // inexistente e repassava ao Better Auth, que respondia 404 SEM corpo —
+  // e o Chrome exibia a página de erro genérica dele.
+  it('deve responder 404 com o envelope JSON sem chamar o handler', async () => {
+    const { body, status } = await handle('/estudante')
+
+    expect(status).toBe(404)
+    expect(body).toMatchObject({
+      error: { code: 'NOT_FOUND', details: null, message: 'Rota não encontrada', statusCode: 404 },
+      success: false,
+    })
+    expect(mockHandler).not.toHaveBeenCalled()
+  })
+
+  it('deve repassar ao handler o caminho COMPLETO, com o prefixo /api/auth', async () => {
+    const caminhos: string[] = []
+
+    mockHandler.mockImplementationOnce((request: Request) => {
+      caminhos.push(new URL(request.url).pathname)
+      return new Promise((resolve) => {
+        resolve(
+          new Response(JSON.stringify({ ok: true }), {
+            headers: { 'content-type': 'application/json' },
+            status: 200,
+          }),
+        )
+      })
+    })
+
+    const { status } = await handle('/api/auth/get-session')
+
+    expect(status).toBe(200)
+    expect(caminhos).toEqual(['/api/auth/get-session'])
+  })
+})
