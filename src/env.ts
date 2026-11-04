@@ -15,9 +15,25 @@ const schemaDescriptions: Record<string, string> = {
   PORT: 'Porta da aplicação',
 }
 
+// Placeholder do .env.example: tem 55 caracteres, então passaria no min(32)
+// e a API subiria assinando sessões com um segredo conhecido/público. O
+// mesmo vale para um único caractere repetido (ex.: 'x'.repeat(32)), que não
+// tem entropia real — ambos devem falhar a validação.
+const SEGREDO_PLACEHOLDER = 'coloque_um_segredo_aleatorio_com_pelo_menos_32_caracteres'
+const segredoSeguro = (valor: string): boolean =>
+  valor !== SEGREDO_PLACEHOLDER && !/^(.)\1+$/.test(valor)
+
 const envSchema = z
   .object({
-    BETTER_AUTH_SECRET: z.string().min(32).describe(schemaDescriptions.BETTER_AUTH_SECRET),
+    BETTER_AUTH_SECRET: z
+      .string()
+      .min(32)
+      .refine(segredoSeguro, {
+        message:
+          'O valor não parece um segredo aleatório (placeholder do .env.example ou caractere único repetido).\n' +
+          '       Gere um novo com: bun run gerar:secret  (ou: openssl rand -base64 32).',
+      })
+      .describe(schemaDescriptions.BETTER_AUTH_SECRET),
     BETTER_AUTH_TRUSTED_ORIGINS: z
       .string()
       .default('http://localhost:3000')
@@ -45,7 +61,9 @@ const envSchema = z
     // "false" viraria true e o modo local nunca seria aplicado.
     EXPOSE_NETWORK: z
       .enum(['true', 'false'])
-      .default('true')
+      // Padrão seguro: sem o valor definido, a API escuta só em 127.0.0.1
+      // (máquina local). Exposição à rede é decisão explícita (true no .env).
+      .default('false')
       .transform((value) => value === 'true')
       .describe(schemaDescriptions.EXPOSE_NETWORK),
     MAX_FILE_SIZE_MB: z.coerce
@@ -101,6 +119,19 @@ try {
 
       if (issue.code === 'invalid_type') {
         console.error(`\x1b[33m    ⚠️  Tipo esperado: ${issue.expected}\x1b[0m`)
+      }
+
+      // Comprimento insuficiente: mostra o tamanho real do valor atual (sem
+      // expor o próprio valor) e, para o segredo, como gerar outro.
+      if (issue.code === 'too_small') {
+        const tamanhoAtual = process.env[fieldName]?.length ?? 0
+        console.error(
+          `\x1b[33m    ⚠️  Valor atual tem ${tamanhoAtual} caracteres (mínimo de segurança: ${issue.minimum}).\x1b[0m`,
+        )
+
+        if (fieldName === 'BETTER_AUTH_SECRET') {
+          console.error(`\x1b[33m    💡 Gere um novo com: bun run gerar:secret\x1b[0m`)
+        }
       }
     }
 

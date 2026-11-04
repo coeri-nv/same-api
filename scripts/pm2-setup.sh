@@ -190,7 +190,7 @@ fi
 # Modo de escuta (lida do .env pelo bun, consumida em src/index.ts).
 # Sem a variável, o padrão é true (acessível na rede).
 EXPOSE_NETWORK=$(grep -E '^EXPOSE_NETWORK=' .env 2>/dev/null | tail -1 | cut -d= -f2- | sed -E "s/^[\"']+//; s/[\"']+$//" | tr -d '\r' | xargs || true)
-EXPOSE_NETWORK="${EXPOSE_NETWORK:-true}"
+EXPOSE_NETWORK="${EXPOSE_NETWORK:-false}"
 if [ "$EXPOSE_NETWORK" = "false" ]; then
   success "EXPOSE_NETWORK=false (apenas esta máquina)"
   hint "Para liberar na rede: EXPOSE_NETWORK=true no .env + pm2 restart ecosystem.config.js"

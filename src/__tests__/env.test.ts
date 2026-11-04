@@ -26,7 +26,9 @@ type EnvShape = {
   PORT: number
 }
 
-const SECRET_VALIDO = 'x'.repeat(32)
+// Seguro sob a validação atual: comprimento ≥ 32, nada repetido até o fim
+// e diferente do placeholder do .env.example.
+const SECRET_VALIDO = 'aB3dEf6hIj9kLm2nOp5qRs8tUv1wXy4zC7bD0gHqS5j'
 
 const envOriginal = { ...process.env }
 const exitOriginal = process.exit
@@ -168,7 +170,7 @@ describe('env - configuração válida', () => {
     expect(exitCodes).toEqual([])
   })
 
-  it('deve expor na rede por padrão quando EXPOSE_NETWORK não é definido', async () => {
+  it('deve manter a escuta apenas local por padrão (EXPOSE_NETWORK ausente)', async () => {
     aplicarEnv(
       {
         BETTER_AUTH_SECRET: SECRET_VALIDO,
@@ -180,7 +182,7 @@ describe('env - configuração válida', () => {
 
     const env = await importarEnv('expose-network-padrao')
 
-    expect(env).toMatchObject({ EXPOSE_NETWORK: true })
+    expect(env).toMatchObject({ EXPOSE_NETWORK: false })
   })
 
   it('deve aceitar decimal em MAX_FILE_SIZE_MB', async () => {
@@ -233,6 +235,53 @@ describe('env - configuração inválida', () => {
 
     expect(error).toBeInstanceOf(z.ZodError)
     expect((error as z.ZodError).issues.map((issue) => issue.path.join('.'))).toContain('NODE_ENV')
+    expect(exitCodes).toEqual([1])
+  })
+
+  it('deve encerrar o processo quando BETTER_AUTH_SECRET tem menos de 32 caracteres', async () => {
+    aplicarEnv({
+      BETTER_AUTH_SECRET: 'curto-demais',
+      DATABASE_URL: 'postgresql://user:pass@localhost:5432/same',
+      NODE_ENV: 'test',
+    })
+
+    const error = await capturarErro(importarEnv('secret-curto'))
+
+    expect(error).toBeInstanceOf(z.ZodError)
+    const issues = (error as z.ZodError).issues
+    expect(issues.map((issue) => issue.path.join('.'))).toContain('BETTER_AUTH_SECRET')
+    expect(issues.map((issue) => issue.code)).toContain('too_small')
+    expect(exitCodes).toEqual([1])
+  })
+
+  it('deve recusar o placeholder do .env.example como BETTER_AUTH_SECRET', async () => {
+    aplicarEnv({
+      BETTER_AUTH_SECRET: 'coloque_um_segredo_aleatorio_com_pelo_menos_32_caracteres',
+      DATABASE_URL: 'postgresql://user:pass@localhost:5432/same',
+      NODE_ENV: 'test',
+    })
+
+    const error = await capturarErro(importarEnv('secret-placeholder'))
+
+    expect(error).toBeInstanceOf(z.ZodError)
+    const issues = (error as z.ZodError).issues
+    expect(issues.map((issue) => issue.code)).toContain('custom')
+    expect(issues.map((issue) => issue.message).join(' ')).toContain('segredo aleatório')
+    expect(issues.map((issue) => issue.message).join(' ')).toContain('gerar:secret')
+    expect(exitCodes).toEqual([1])
+  })
+
+  it('deve recusar BETTER_AUTH_SECRET com um único caractere repetido', async () => {
+    aplicarEnv({
+      BETTER_AUTH_SECRET: 'x'.repeat(64),
+      DATABASE_URL: 'postgresql://user:pass@localhost:5432/same',
+      NODE_ENV: 'test',
+    })
+
+    const error = await capturarErro(importarEnv('secret-repetido'))
+
+    expect(error).toBeInstanceOf(z.ZodError)
+    expect((error as z.ZodError).issues.map((issue) => issue.code)).toContain('custom')
     expect(exitCodes).toEqual([1])
   })
 

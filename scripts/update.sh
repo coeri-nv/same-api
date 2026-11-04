@@ -154,7 +154,7 @@ success ".env encontrado"
 
 # Modo de escuta (EXPOSE_NETWORK no .env): true = rede, false = só esta máquina
 EXPOSE_NETWORK=$(grep -E '^EXPOSE_NETWORK=' .env 2>/dev/null | tail -1 | cut -d= -f2- | sed -E "s/^[\"']+//; s/[\"']+$//" | tr -d '\r' | xargs || true)
-EXPOSE_NETWORK="${EXPOSE_NETWORK:-true}"
+EXPOSE_NETWORK="${EXPOSE_NETWORK:-false}"
 if [ "$EXPOSE_NETWORK" = "false" ]; then
   EXPOSE_MODO="apenas esta máquina"
 else

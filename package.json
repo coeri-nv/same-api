@@ -21,6 +21,7 @@
     "db:introspect": "bunx drizzle-kit introspect",
     "db:seed": "bun src/database/seed.ts",
     "gerar:matriculas": "bun run scripts/gerar-xlsx-matriculas.ts",
+    "gerar:secret": "bun scripts/gerar-secret.ts",
     "gerar:frequencias": "bun run scripts/gerar-xlsx-frequencias.ts",
     "gerar:estagios": "bun run scripts/gerar-xlsx-estagios.ts",
     "lint": "bunx eslint \"src/**/*.{ts,js}\" \"scripts/**/*.{ts,js}\"",
