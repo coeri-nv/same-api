@@ -45,11 +45,11 @@ module.exports = {
       },
 
       // ── Memory / Restart ───────────────────────────────────────────
-      // 2G: base do Bun+Elysia é pequena (~80MB), mas o parsing de XLSX das
+      // 4G: base do Bun+Elysia é pequena (~80MB), mas o parsing de XLSX das
       // importações (60-70k linhas, arquivos de até ~200MB) tem picos de
-      // memória de centenas de MB — 2G absorve o pico com folga sem reiniciar
+      // memória de centenas de MB — 4G absorve o pico com folga sem reiniciar
       // no meio do processamento. Mínimo viável: 1G.
-      max_memory_restart: '2G',
+      max_memory_restart: '4G',
       autorestart: true,
       max_restarts: 10,
       restart_delay: 5000,

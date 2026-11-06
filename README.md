@@ -630,7 +630,7 @@ A aplicação inclui configuração pronta para o **PM2 7.0+**, um gerenciador d
 | Recurso              | Configuração                                        |
 | :------------------- | :-------------------------------------------------- |
 | 🔄 Auto-restart      | Reinicia automaticamente se cair                    |
-| 🧠 Limite de memória | Reinicia se exceder **500 MB**                      |
+| 🧠 Limite de memória | Reinicia se exceder **4 GB**                        |
 | 📝 Logs rotacionados | `logs/err.log`, `logs/out.log`, `logs/combined.log` |
 | ⏱️ Timeout graceful  | Aguarda **10s** para conexão, **5s** para desligar  |
 | 🔄 Tentativas        | Até **10 tentativas** com **5s** de intervalo       |
