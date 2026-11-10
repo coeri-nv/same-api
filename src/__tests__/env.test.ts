@@ -421,5 +421,7 @@ describe('env - DISABLE_AUTH em produção', () => {
     expect(stderr).toContain('DISABLE_AUTH')
     expect(stderr).toContain('NODE_ENV=production')
     expect(stdout).not.toContain('Servidor iniciado')
-  })
+    // Boot frio do src/index.ts real (Elysia + Better Auth + Drizzle) pode
+    // passar do padrão de 5s do Bun; o kill acima é de 15s.
+  }, 20_000)
 })

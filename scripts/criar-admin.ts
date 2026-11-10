@@ -19,6 +19,8 @@ import { randomUUID } from 'node:crypto'
 import { closePool, db } from '../src/database/client'
 import { account, user } from '../src/database/schema'
 import { env } from '../src/env'
+import { AppError } from '../src/errors/AppError'
+import { CommonValidators } from '../src/validation/validators'
 
 async function criarAdmin(): Promise<void> {
   const email = process.argv[2] ?? process.env.ADMIN_EMAIL
@@ -34,18 +36,13 @@ async function criarAdmin(): Promise<void> {
     process.exit(1)
   }
 
-  if (password.length < 8) {
-    console.error('\n❌ A senha deve ter pelo menos 8 caracteres.\n')
-    await closePool()
-    process.exit(1)
-  }
+  const { email: emailNormalizado, password: senha } = await validarCredenciais(email, password)
 
   if (env.NODE_ENV === 'production') {
     console.warn('\n ⚠️  Executando em produção — confirme que este é o objetivo.\n')
   }
 
   try {
-    const emailNormalizado = email.toLowerCase()
     const existente = await db.query.user.findFirst({
       where: (t, { eq }) => eq(t.email, emailNormalizado),
     })
@@ -57,7 +54,7 @@ async function criarAdmin(): Promise<void> {
     }
 
     const userId = randomUUID()
-    const hashedPassword = await hashPassword(password)
+    const hashedPassword = await hashPassword(senha)
 
     await db.transaction(async (tx) => {
       await tx.insert(user).values({
@@ -90,6 +87,34 @@ async function criarAdmin(): Promise<void> {
 
   await closePool()
   process.exit(0)
+}
+
+/**
+ * Valida e normaliza e-mail e senha com as mesmas regras da API
+ * (src/validation/validators.ts), antes de qualquer acesso ao banco.
+ * E-mail: formato válido, até 150 caracteres, sem espaços nas pontas e em
+ * minúsculas. Senha: 8 a 128 caracteres, como nos schemas das rotas.
+ */
+async function validarCredenciais(
+  email: string,
+  password: string,
+): Promise<{ email: string; password: string }> {
+  try {
+    return {
+      email: CommonValidators.email(email).toLowerCase(),
+      password: CommonValidators.senha(password),
+    }
+  } catch (error) {
+    if (!(error instanceof AppError)) throw error
+
+    const detalhes = error.details as null | { message?: string }[]
+    console.error(`\n❌ ${detalhes?.[0]?.message ?? 'Dados inválidos'}\n`)
+    await closePool()
+
+    // process.exit() retorna never, mas o consistent-return do ESLint exige
+    // um return explícito neste trecho.
+    return process.exit(1)
+  }
 }
 
 criarAdmin()
