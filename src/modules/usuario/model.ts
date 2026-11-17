@@ -138,6 +138,63 @@ const emailConflictError = t.Object(
   },
 )
 
+const deleteUsuario = t.Object({
+  senha: t.String({
+    description: 'Senha atual do admin logado (confirmação da exclusão)',
+    examples: ['senha-atual-123'],
+    maxLength: 128,
+    minLength: 1,
+  }),
+})
+
+const senhaAtualIncorretaError = t.Object({
+  error: t.Object({
+    code: t.Literal('SENHA_ATUAL_INCORRETA', {
+      description: 'Código de erro indicando que a senha atual está incorreta',
+      examples: ['SENHA_ATUAL_INCORRETA'],
+    }),
+    details: t.Null({ description: 'Sem detalhes adicionais para este tipo de erro' }),
+    message: t.Literal('Senha atual incorreta', {
+      description: 'Mensagem de erro em português',
+      examples: ['Senha atual incorreta'],
+    }),
+    statusCode: t.Literal(400, {
+      description: 'Status HTTP 400 Bad Request',
+      examples: [400],
+    }),
+  }),
+  success: t.Literal(false),
+})
+
+const usuarioLastUserError = t.Object(
+  {
+    error: t.Object(
+      {
+        code: t.Literal('USUARIO_LAST_USER'),
+        details: t.Null({ description: 'Sem detalhes adicionais para este tipo de erro' }),
+        message: t.Literal('Não é possível excluir o único usuário do sistema'),
+        statusCode: t.Literal(409),
+      },
+      { description: 'Objeto com informações do erro' },
+    ),
+    success: t.Literal(false, { description: 'Indica falha na requisição' }),
+  },
+  {
+    description: 'Erro 409 retornado quando o usuário alvo é o único do sistema',
+    examples: [
+      {
+        error: {
+          code: 'USUARIO_LAST_USER',
+          details: null,
+          message: 'Não é possível excluir o único usuário do sistema',
+          statusCode: 409,
+        },
+        success: false,
+      },
+    ],
+  },
+)
+
 const usuarioSelfDeleteError = t.Object(
   {
     error: t.Object(
@@ -178,6 +235,10 @@ const usuarioSelfDeleteError = t.Object(
 )
 
 const updateUsuario = usuarioUpdateSchema
+
+// A rota DELETE /usuarios/:id responde 400 tanto para autodeleção quanto para
+// senha incorreta — a validação de resposta precisa aceitar os dois formatos.
+const usuarioDeleteError = t.Union([senhaAtualIncorretaError, usuarioSelfDeleteError])
 
 const successUsuario = t.Object(
   {
@@ -300,13 +361,17 @@ const successUsuarios = t.Object(
  */
 export const UsuarioModel = new Elysia({ name: 'UsuarioModel' }).model({
   createUsuario,
+  deleteUsuario,
   emailConflictErrorUsuario: emailConflictError,
   notFoundUsuario: notFound,
+  senhaAtualIncorretaUsuario: senhaAtualIncorretaError,
   successUsuario,
   successUsuarioCreated,
   successUsuarios,
   successUsuarioUpdated,
   updateUsuario,
+  usuarioDeleteErrorUsuario: usuarioDeleteError,
+  usuarioLastUserError,
   usuarioSelfDeleteError,
   validationErrorUsuario: validationError,
 })

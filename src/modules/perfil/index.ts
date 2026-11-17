@@ -108,12 +108,14 @@ export const perfilRoutes = new Elysia({
       detail: {
         description:
           'Exclui a conta do usuário logado (exige a senha atual como confirmação). ' +
-          'Sessões e contas são removidas em cascata.',
+          'Sessões e contas são removidas em cascata. Bloqueado quando é o único ' +
+          'usuário do sistema.',
         summary: 'Exclui a própria conta',
       },
       response: {
         204: t.Null(),
         400: 'senhaAtualIncorretaError',
+        409: 'usuarioLastUserPerfilError',
       },
     },
   )

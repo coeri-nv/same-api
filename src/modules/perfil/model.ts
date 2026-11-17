@@ -31,6 +31,16 @@ const deletePerfil = t.Object({
   }),
 })
 
+const usuarioLastUserPerfilError = t.Object({
+  error: t.Object({
+    code: t.Literal('USUARIO_LAST_USER'),
+    details: t.Null({ description: 'Sem detalhes adicionais para este tipo de erro' }),
+    message: t.Literal('Não é possível excluir o único usuário do sistema'),
+    statusCode: t.Literal(409),
+  }),
+  success: t.Literal(false),
+})
+
 const successPerfil = t.Object(
   {
     data: usuarioSelectSchema,
@@ -127,5 +137,6 @@ export const PerfilModel = new Elysia({ name: 'PerfilModel' }).model({
   successPerfil,
   successSenha,
   updatePerfil,
+  usuarioLastUserPerfilError,
   validationErrorPerfil: validationError,
 })

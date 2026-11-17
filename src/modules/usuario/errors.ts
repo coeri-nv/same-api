@@ -30,6 +30,18 @@ export class UsuarioEmailConflictError extends AppError {
   }
 }
 
+/** Exclusão bloqueada: o usuário alvo é o único do sistema. */
+export class UsuarioLastUserError extends AppError {
+  constructor() {
+    super(
+      ErrorCode.USUARIO_LAST_USER,
+      'Não é possível excluir o único usuário do sistema',
+      HttpStatusCode.CONFLICT,
+    )
+    Object.setPrototypeOf(this, UsuarioLastUserError.prototype)
+  }
+}
+
 export class UsuarioNotFoundError extends AppError {
   constructor() {
     super(ErrorCode.USUARIO_NOT_FOUND, 'Usuário não encontrado', HttpStatusCode.NOT_FOUND)

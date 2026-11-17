@@ -8,6 +8,7 @@ import {
   UsuarioCreationError,
   UsuarioDeleteError,
   UsuarioEmailConflictError,
+  UsuarioLastUserError,
   UsuarioNotFoundError,
   UsuarioUpdateError,
 } from './errors'
@@ -83,6 +84,15 @@ export abstract class UsuarioService {
     repo: UsuarioRepoMethods = UsuarioRepository,
   ): Promise<void> {
     await this.verificarSenhaAtual(userId, senha, repo)
+
+    // Mesma guarda da exclusão administrativa: o sistema não pode ficar sem
+    // nenhum usuário, então o último exemplar não pode se autoexcluir.
+    const usuarios = await repo.findAll()
+
+    if (usuarios.length <= 1) {
+      throw new UsuarioLastUserError()
+    }
+
     await this.deleteUsuario(userId, repo)
   }
 
@@ -101,6 +111,31 @@ export abstract class UsuarioService {
     if (!deleted) {
       throw new UsuarioDeleteError('Falha ao deletar usuário')
     }
+  }
+
+  /**
+   * Exclusão administrativa: exige a senha do admin logado como confirmação
+   * de intenção e impede que o sistema fique sem nenhum usuário.
+   */
+  static async deleteUsuarioByAdmin(
+    actorId: string,
+    targetId: string,
+    senhaAtual: string,
+    repo: UsuarioRepoMethods = UsuarioRepository,
+  ): Promise<void> {
+    await this.verificarSenhaAtual(actorId, senhaAtual, repo)
+
+    const usuarios = await repo.findAll()
+
+    if (!usuarios.some((usuario) => usuario.id === targetId)) {
+      throw new UsuarioNotFoundError()
+    }
+
+    if (usuarios.length <= 1) {
+      throw new UsuarioLastUserError()
+    }
+
+    await this.deleteUsuario(targetId, repo)
   }
 
   static async getAllUsuarios(

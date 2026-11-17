@@ -27,7 +27,7 @@ function mockRepo(overrides: Record<string, unknown> = {}) {
     create: mock<(data: CreateUsuarioRepoInput) => Promise<null | UsuarioResponseDTO>>(
       async () => R,
     ),
-    delete: mock<() => Promise<boolean>>(async () => true),
+    delete: mock<(id: string) => Promise<boolean>>(async () => true),
     findAll: mock<() => Promise<UsuarioResponseDTO[]>>(async () => [R]),
     findByEmail: mock<() => Promise<null | UsuarioResponseDTO>>(async () => null),
     findById: mock<() => Promise<null | UsuarioResponseDTO>>(async () => R),
@@ -183,6 +183,68 @@ describe('UsuarioService - DI com mock', () => {
     })
   })
 
+  describe('deleteUsuarioByAdmin', () => {
+    const outroUsuario: UsuarioResponseDTO = {
+      ...R,
+      email: 'joao@test.com',
+      id: '550e8400-e29b-41d4-a716-446655440001',
+      name: 'João Souza',
+    }
+
+    it('deve excluir outro usuário com a senha do admin correta', async () => {
+      const hashAtual = await hashUserPassword('senha-admin-123')
+      const repo = mockRepo({
+        findAll: async () => [R, outroUsuario],
+        findById: async () => outroUsuario,
+        findCredentialAccount: async () => ({ password: hashAtual }),
+      })
+
+      await UsuarioService.deleteUsuarioByAdmin(R.id, outroUsuario.id, 'senha-admin-123', repo)
+
+      expect(repo.delete.mock.calls).toHaveLength(1)
+      expect(repo.delete.mock.calls[0]?.[0]).toBe(outroUsuario.id)
+    })
+
+    it('deve rejeitar senha incorreta sem excluir', async () => {
+      const hashAtual = await hashUserPassword('senha-admin-123')
+      const repo = mockRepo({
+        findAll: async () => [R, outroUsuario],
+        findById: async () => outroUsuario,
+        findCredentialAccount: async () => ({ password: hashAtual }),
+      })
+
+      await expect(
+        UsuarioService.deleteUsuarioByAdmin(R.id, outroUsuario.id, 'senha-errada', repo),
+      ).rejects.toThrow('Senha atual incorreta')
+      expect(repo.delete.mock.calls).toHaveLength(0)
+    })
+
+    it('deve bloquear a exclusão quando há apenas um usuário no sistema', async () => {
+      const hashAtual = await hashUserPassword('senha-admin-123')
+      const repo = mockRepo({
+        findAll: async () => [R],
+        findCredentialAccount: async () => ({ password: hashAtual }),
+      })
+
+      await expect(
+        UsuarioService.deleteUsuarioByAdmin(R.id, R.id, 'senha-admin-123', repo),
+      ).rejects.toThrow('Não é possível excluir o único usuário do sistema')
+      expect(repo.delete.mock.calls).toHaveLength(0)
+    })
+
+    it('deve lançar não encontrado quando o alvo não existe', async () => {
+      const hashAtual = await hashUserPassword('senha-admin-123')
+      const repo = mockRepo({
+        findAll: async () => [R, outroUsuario],
+        findCredentialAccount: async () => ({ password: hashAtual }),
+      })
+
+      await expect(
+        UsuarioService.deleteUsuarioByAdmin(R.id, 'inexistente', 'senha-admin-123', repo),
+      ).rejects.toThrow('Usuário não encontrado')
+    })
+  })
+
   describe('changePassword', () => {
     it('deve alterar a senha e revogar outras sessões', async () => {
       const hashAtual = await hashUserPassword('senha-antiga-123')
@@ -221,11 +283,31 @@ describe('UsuarioService - DI com mock', () => {
   describe('deleteAccount', () => {
     it('deve excluir com senha correta', async () => {
       const hashAtual = await hashUserPassword('senha-antiga-123')
-      const repo = mockRepo({ findCredentialAccount: async () => ({ password: hashAtual }) })
+      const outroUsuario: UsuarioResponseDTO = {
+        ...R,
+        email: 'joao@test.com',
+        id: '550e8400-e29b-41d4-a716-446655440001',
+        name: 'João Souza',
+      }
+      const repo = mockRepo({
+        findAll: async () => [R, outroUsuario],
+        findById: async () => R,
+        findCredentialAccount: async () => ({ password: hashAtual }),
+      })
 
       await UsuarioService.deleteAccount(R.id, 'senha-antiga-123', repo)
 
       expect(repo.delete.mock.calls).toHaveLength(1)
+    })
+
+    it('deve bloquear a exclusão quando é o único usuário do sistema', async () => {
+      const hashAtual = await hashUserPassword('senha-antiga-123')
+      const repo = mockRepo({ findCredentialAccount: async () => ({ password: hashAtual }) })
+
+      await expect(UsuarioService.deleteAccount(R.id, 'senha-antiga-123', repo)).rejects.toThrow(
+        'Não é possível excluir o único usuário do sistema',
+      )
+      expect(repo.delete.mock.calls).toHaveLength(0)
     })
 
     it('deve rejeitar senha incorreta', async () => {

@@ -127,25 +127,27 @@ export const usuarioRoutes = new Elysia({
 
   .delete(
     '/:id',
-    async ({ params, set, user }) => {
+    async ({ body, params, set, user }) => {
       const usuarioAtual = exigirUsuario(user)
 
-      // O admin não pode excluir a própria conta por esta rota — evita o
-      // sistema ficar sem nenhum admin. A exclusão da própria conta é feita
-      // em DELETE /perfil (exige a senha atual como confirmação).
+      // A exclusão da própria conta continua exclusiva de DELETE /perfil,
+      // que também encerra a sessão e limpa o cookie local no frontend.
       if (params.id === usuarioAtual.id) {
         throw new UsuarioSelfDeleteError()
       }
 
-      await UsuarioService.deleteUsuario(params.id)
+      await UsuarioService.deleteUsuarioByAdmin(usuarioAtual.id, params.id, body.senha)
       set.status = 204
       return null
     },
     {
+      body: 'deleteUsuario',
       detail: {
         description:
           'Deleta um usuário específico do sistema (sessões e contas em cascata). ' +
-          'A própria conta não pode ser excluída por esta rota — use DELETE /perfil.',
+          'Exige a **senha atual do admin logado** como confirmação e é bloqueado ' +
+          'quando há apenas um usuário no sistema. A própria conta não pode ser ' +
+          'excluída por esta rota — use DELETE /perfil.',
         summary: 'Deleta um usuário',
       },
       params: t.Object({
@@ -157,8 +159,9 @@ export const usuarioRoutes = new Elysia({
       }),
       response: {
         204: t.Null(),
-        400: 'usuarioSelfDeleteError',
+        400: 'usuarioDeleteErrorUsuario',
         404: 'notFoundUsuario',
+        409: 'usuarioLastUserError',
       },
     },
   )

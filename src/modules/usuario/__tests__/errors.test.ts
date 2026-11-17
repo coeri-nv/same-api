@@ -8,6 +8,7 @@ import {
   UsuarioCreationError,
   UsuarioDeleteError,
   UsuarioEmailConflictError,
+  UsuarioLastUserError,
   UsuarioNotFoundError,
   UsuarioSelfDeleteError,
   UsuarioUpdateError,
@@ -98,6 +99,22 @@ describe('UsuarioUpdateError', () => {
   it('deve aceitar mensagem personalizada', () => {
     const error = new UsuarioUpdateError('Falha na atualização')
     expect(error.message).toBe('Falha na atualização')
+  })
+})
+
+describe('UsuarioLastUserError', () => {
+  it('deve ter code USUARIO_LAST_USER', () => {
+    expect(new UsuarioLastUserError().code).toBe(ErrorCode.USUARIO_LAST_USER)
+  })
+
+  it('deve ter status 409', () => {
+    expect(new UsuarioLastUserError().statusCode).toBe(HttpStatusCode.CONFLICT)
+  })
+
+  it('deve ter mensagem fixa', () => {
+    expect(new UsuarioLastUserError().message).toBe(
+      'Não é possível excluir o único usuário do sistema',
+    )
   })
 })
 
