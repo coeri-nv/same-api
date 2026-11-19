@@ -23,8 +23,9 @@ function createApp(origensPermitidas?: readonly string[]) {
 async function handleRequest(
   origin: null | string,
   method = 'GET',
+  origensPermitidas?: readonly string[],
 ): Promise<{ headers: Headers; status: number }> {
-  const app = createApp()
+  const app = createApp(origensPermitidas)
   const headers: Record<string, string> = {}
   if (origin !== null) {
     headers.origin = origin
@@ -50,10 +51,14 @@ describe('setupCors - origens permitidas', () => {
 })
 
 describe('setupCors - origens não permitidas', () => {
+  // O plugin cai em env.BETTER_AUTH_TRUSTED_ORIGINS quando nenhuma lista é
+  // passada. Sem a lista explícita abaixo, o teste dependeria do .env de quem
+  // roda a suíte: uma origem extra (ex.: http://localhost:8080 para acesso
+  // pela rede) faria a asserção negativa falhar sem que o CORS esteja errado.
   it.each(['https://evil.com', 'http://localhost:8080', ''])(
     'não deve refletir a origem não permitida %s',
     async (origin) => {
-      const { headers } = await handleRequest(origin)
+      const { headers } = await handleRequest(origin, 'GET', ORIGENS_PERMITIDAS)
 
       expect(headers.get('Access-Control-Allow-Origin')).toBeNull()
     },
@@ -91,7 +96,7 @@ describe('setupCors - headers em requisições normais', () => {
   })
 
   it('deve enviar Vary: Origin mesmo para origem não permitida', async () => {
-    const { headers } = await handleRequest('https://evil.com')
+    const { headers } = await handleRequest('https://evil.com', 'GET', ORIGENS_PERMITIDAS)
 
     expect(headers.get('Vary')).toBe('Origin')
     expect(headers.get('Access-Control-Allow-Origin')).toBeNull()
