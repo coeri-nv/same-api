@@ -73,7 +73,7 @@ export function toMatriculaResponse(raw: MatriculaPublicEntity): MatriculaRespon
     estagio: raw.estagio,
     estudanteId: raw.estudanteId,
     id: raw.id,
-    integralizacaoPorcentagemDisciplinas: raw.integralizacaoPorcentagemDisciplinas,
+    integralizacaoPorcentagemDisciplinas: raw.integralizacaoPorcentagemDisciplinas ?? 0,
     periodoAtual: raw.periodoAtual,
     periodoEntrada: raw.periodoEntrada,
     situacao: raw.situacao,

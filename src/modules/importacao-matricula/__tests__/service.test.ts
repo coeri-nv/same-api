@@ -292,6 +292,27 @@ describe('ImportacaoMatriculaService.importar - arquivo válido', () => {
     })
   })
 
+  it('deve tratar integralização vazia ou nula como 0', async () => {
+    mockSheetToJson.mockImplementation(() => [
+      linhaMatricula({ integralizacao_porcentagem_disciplinas: '' }),
+      linhaMatricula({
+        integralizacao_porcentagem_disciplinas: null as unknown as string,
+        matricula: '2024.1.0002',
+      }),
+      linhaMatricula({ integralizacao_porcentagem_disciplinas: '   ', matricula: '2024.1.0003' }),
+    ])
+
+    const result = await ImportacaoMatriculaService.importar(BUFFER, 'matriculas.xlsx')
+
+    expect(result).toMatchObject({ errors: [], successRows: 3, totalRows: 3 })
+
+    const matriculas = txInsertCalls.filter((c) => c.table === matriculaTable)
+    expect(matriculas).toHaveLength(3)
+    for (const matricula of matriculas) {
+      expect(matricula.data.integralizacaoPorcentagemDisciplinas).toBe(0)
+    }
+  })
+
   it('deve converter valores de célula variados (número, booleano, data, nulo)', async () => {
     mockSheetToJson.mockImplementation(() => [
       {

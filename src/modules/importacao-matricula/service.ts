@@ -351,10 +351,10 @@ export abstract class ImportacaoMatriculaService {
     const estagio = this.statusText(row.estagio, 'estágio')
     const tcc = this.statusText(row.tcc, 'TCC')
 
-    // Integralização — aceita tanto número quanto string
-    const rawIntegralizacao = this.cellToString(row.integralizacao_porcentagem_disciplinas)
-    const integralizacaoStr = rawIntegralizacao.replace(',', '.').trim()
-    const integralizacao = Number.parseFloat(integralizacaoStr)
+    // Integralização — aceita tanto número quanto string; célula vazia/nula vale 0
+    const rawIntegralizacao = this.cellToString(row.integralizacao_porcentagem_disciplinas).trim()
+    const integralizacao =
+      rawIntegralizacao === '' ? 0 : Number.parseFloat(rawIntegralizacao.replace(',', '.'))
 
     if (Number.isNaN(integralizacao) || integralizacao < 0 || integralizacao > 100) {
       throw new Error(`Porcentagem de integralização inválida: "${rawIntegralizacao}"`)

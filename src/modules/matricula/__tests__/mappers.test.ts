@@ -96,6 +96,13 @@ describe('toMatriculaResponse', () => {
     expect(result.integralizacaoPorcentagemDisciplinas).toBe(78.25)
   })
 
+  it('deve tratar integralizacaoPorcentagemDisciplinas nula como 0', () => {
+    const result = toMatriculaResponse(
+      makeRawMatricula({ integralizacaoPorcentagemDisciplinas: null as unknown as number }),
+    )
+    expect(result.integralizacaoPorcentagemDisciplinas).toBe(0)
+  })
+
   it('deve preservar periodoAtual como number', () => {
     const result = toMatriculaResponse(makeRawMatricula({ periodoAtual: 5 }))
     expect(result.periodoAtual).toBe(5)
