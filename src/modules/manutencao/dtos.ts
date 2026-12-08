@@ -3,9 +3,8 @@ export interface CursoSemMatriculaResult {
   nome: string
 }
 
-/** Totais por entidade apagadas pelo reset completo do sistema */
+/** Totais por entidade apagadas pelo reset completo do sistema (cursos são preservados) */
 export interface ResetSistemaResult {
-  totalCursos: number
   totalEstagios: number
   totalEstudantes: number
   totalFrequencias: number

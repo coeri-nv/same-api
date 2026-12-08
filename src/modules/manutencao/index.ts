@@ -73,20 +73,20 @@ export const manutencaoRoutes = new Elysia({
       const result = await ManutencaoService.resetSistema()
       return {
         data: {
-          totalCursos: result.totalCursos,
           totalEstagios: result.totalEstagios,
           totalEstudantes: result.totalEstudantes,
           totalFrequencias: result.totalFrequencias,
           totalMatriculas: result.totalMatriculas,
         },
-        message: 'Reset completo executado. Todos os dados operacionais do sistema foram apagados.',
+        message:
+          'Reset completo executado. Frequências, estágios, matrículas e estudantes foram apagados; cursos, calendários, usuários, sessões e convites foram preservados.',
         success: true as const,
       }
     },
     {
       detail: {
         description:
-          'Reset TOTAL do sistema: apaga **todos** os dados operacionais (frequências, estágios, matrículas, estudantes e cursos) em uma única transação — ou apaga tudo, ou nada. Os calendários acadêmicos são **preservados**, assim como usuários, sessões e convites. Não exige senha: a confirmação é feita pelo modal do frontend. Bloqueado (503) se houver importação ou outro reset em andamento.',
+          'Reset TOTAL do sistema: apaga **todos** os dados operacionais (frequências, estágios, matrículas e estudantes) em uma única transação — ou apaga tudo, ou nada. Os **cursos são preservados**, assim como os calendários acadêmicos, usuários, sessões e convites. Não exige senha: a confirmação é feita pelo modal do frontend. Bloqueado (503) se houver importação ou outro reset em andamento.',
         summary: 'Resetar o sistema completo (base de dados)',
       },
       response: {

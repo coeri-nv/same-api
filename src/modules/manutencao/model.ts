@@ -122,10 +122,6 @@ const concurrentError = t.Object(
 const successResetarSistema = t.Object(
   {
     data: t.Object({
-      totalCursos: Type.Integer({
-        description: 'Quantidade de cursos apagados',
-        examples: [12],
-      }),
       totalEstagios: Type.Integer({
         description: 'Quantidade de estágios apagados',
         examples: [200],
@@ -151,13 +147,13 @@ const successResetarSistema = t.Object(
     examples: [
       {
         data: {
-          totalCursos: 12,
           totalEstagios: 200,
           totalEstudantes: 30,
           totalFrequencias: 90,
           totalMatriculas: 45,
         },
-        message: 'Reset completo executado. Todos os dados operacionais do sistema foram apagados.',
+        message:
+          'Reset completo executado. Frequências, estágios, matrículas e estudantes foram apagados; cursos, calendários, usuários, sessões e convites foram preservados.',
         success: true,
       },
     ],

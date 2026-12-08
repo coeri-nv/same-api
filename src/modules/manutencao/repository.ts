@@ -57,10 +57,10 @@ export abstract class ManutencaoRepository {
 
   /**
    * Apaga TODOS os dados operacionais em uma única transação: frequências,
-   * estágios, matrículas, estudantes e cursos (nesta ordem, respeitando as
-   * FKs). Os calendários acadêmicos são PRESERVADOS, assim como as tabelas de
-   * autenticação (user, session, account, verification) e de convites — se
-   * qualquer delete falhar, a transação inteira é revertida.
+   * estágios, matrículas e estudantes (nesta ordem, respeitando as FKs).
+   * Os cursos são PRESERVADOS, assim como os calendários acadêmicos, as
+   * tabelas de autenticação (user, session, account, verification) e de
+   * convites — se qualquer delete falhar, a transação inteira é revertida.
    */
   static resetAllSistema(): Promise<ResetSistemaResult> {
     return db.transaction(async (tx) => {
@@ -68,10 +68,8 @@ export abstract class ManutencaoRepository {
       const estagios = await tx.delete(estagioTable).returning({ id: estagioTable.id })
       const matriculas = await tx.delete(matriculaTable).returning({ id: matriculaTable.id })
       const estudantes = await tx.delete(estudanteTable).returning({ id: estudanteTable.id })
-      const cursos = await tx.delete(cursoTable).returning({ id: cursoTable.id })
 
       return {
-        totalCursos: cursos.length,
         totalEstagios: estagios.length,
         totalEstudantes: estudantes.length,
         totalFrequencias: frequencias.length,
