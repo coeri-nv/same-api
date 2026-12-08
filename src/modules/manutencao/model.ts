@@ -13,30 +13,6 @@ const cursoDeletado = t.Object({
   }),
 })
 
-const senhaResetSistema = t.Object(
-  {
-    senha: t.String({
-      description: 'Senha atual do admin logado (confirmação do reset)',
-      examples: ['senha-antiga-123'],
-      maxLength: 128,
-      minLength: 1,
-    }),
-  },
-  {
-    description: 'Confirmação de intenção do reset do sistema — senha do admin logado',
-  },
-)
-
-const senhaAtualIncorretaError = t.Object({
-  error: t.Object({
-    code: t.Literal('SENHA_ATUAL_INCORRETA'),
-    details: t.Null(),
-    message: t.Literal('Senha atual incorreta'),
-    statusCode: t.Literal(400),
-  }),
-  success: t.Literal(false),
-})
-
 const internalError = t.Object(
   {
     error: t.Object(
@@ -146,10 +122,6 @@ const concurrentError = t.Object(
 const successResetarSistema = t.Object(
   {
     data: t.Object({
-      totalCalendarios: Type.Integer({
-        description: 'Quantidade de semestres do calendário acadêmico apagados',
-        examples: [8],
-      }),
       totalCursos: Type.Integer({
         description: 'Quantidade de cursos apagados',
         examples: [12],
@@ -179,7 +151,6 @@ const successResetarSistema = t.Object(
     examples: [
       {
         data: {
-          totalCalendarios: 8,
           totalCursos: 12,
           totalEstagios: 200,
           totalEstudantes: 30,
@@ -197,8 +168,6 @@ const successResetarSistema = t.Object(
 export const ManutencaoModel = new Elysia({ name: 'ManutencaoModel' }).model({
   concurrentError,
   internalError,
-  senhaAtualIncorretaError,
-  senhaResetSistema,
   successDeletarCalendarios,
   successDeletarCursos,
   successResetarSistema,

@@ -2,7 +2,6 @@ import { Elysia } from 'elysia'
 
 import { ROUTES } from '@/constants/routes'
 import { TAGS } from '@/constants/tags'
-import { UsuarioService } from '@/modules/usuario/service'
 import { authContext, exigirUsuario } from '@/plugins/auth-context'
 
 import { ManutencaoModel } from './model'
@@ -68,15 +67,12 @@ export const manutencaoRoutes = new Elysia({
 
   .delete(
     '/sistema',
-    async ({ body, user }) => {
-      // Confirmação de intenção: exige a senha do admin logado antes do reset
-      const usuario = exigirUsuario(user)
-      await UsuarioService.validarSenhaAtual(usuario.id, body.senha)
+    async ({ user }) => {
+      exigirUsuario(user)
 
       const result = await ManutencaoService.resetSistema()
       return {
         data: {
-          totalCalendarios: result.totalCalendarios,
           totalCursos: result.totalCursos,
           totalEstagios: result.totalEstagios,
           totalEstudantes: result.totalEstudantes,
@@ -88,15 +84,13 @@ export const manutencaoRoutes = new Elysia({
       }
     },
     {
-      body: 'senhaResetSistema',
       detail: {
         description:
-          'Reset TOTAL do sistema: apaga **todos** os dados operacionais (frequências, estágios, matrículas, estudantes, cursos e calendários) em uma única transação — ou apaga tudo, ou nada. **Exige a senha do admin logado** no corpo (`{ "senha": ... }`) como confirmação de intenção. Usuários, sessões e convites são **preservados**. Bloqueado (503) se houver importação ou outro reset em andamento.',
+          'Reset TOTAL do sistema: apaga **todos** os dados operacionais (frequências, estágios, matrículas, estudantes e cursos) em uma única transação — ou apaga tudo, ou nada. Os calendários acadêmicos são **preservados**, assim como usuários, sessões e convites. Não exige senha: a confirmação é feita pelo modal do frontend. Bloqueado (503) se houver importação ou outro reset em andamento.',
         summary: 'Resetar o sistema completo (base de dados)',
       },
       response: {
         200: 'successResetarSistema',
-        400: 'senhaAtualIncorretaError',
         500: 'internalError',
         503: 'concurrentError',
       },

@@ -5,7 +5,6 @@ export interface CursoSemMatriculaResult {
 
 /** Totais por entidade apagadas pelo reset completo do sistema */
 export interface ResetSistemaResult {
-  totalCalendarios: number
   totalCursos: number
   totalEstagios: number
   totalEstudantes: number

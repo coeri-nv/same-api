@@ -19,7 +19,6 @@ function mock(overrides: Partial<ManutencaoRepoMethods> = {}): ManutencaoRepoMet
       { id: 'id-2', nome: 'Curso B' },
     ],
     resetAllSistema: async () => ({
-      totalCalendarios: 8,
       totalCursos: 12,
       totalEstagios: 200,
       totalEstudantes: 30,
@@ -112,7 +111,6 @@ describe('ManutencaoService - DI com mock', () => {
     it('deve resetar todos os dados e retornar os totais por entidade', async () => {
       const result = await ManutencaoService.resetSistema(mock())
       expect(result).toEqual({
-        totalCalendarios: 8,
         totalCursos: 12,
         totalEstagios: 200,
         totalEstudantes: 30,

@@ -64,9 +64,10 @@ export abstract class ManutencaoService {
 
   /**
    * Reset completo do sistema: apaga TODOS os dados (frequências, estágios,
-   * matrículas, estudantes, cursos e calendários) em uma única transação.
+   * matrículas, estudantes e cursos) em uma única transação.
    *
-   * Usuários, sessões e convites são preservados. Durante toda a execução o
+   * Os calendários acadêmicos, usuários, sessões e convites são preservados.
+   * Durante toda a execução o
    * servidor marca o lock global de processamento (mesmo das importações);
    * se outra operação pesada estiver em andamento, o reset é abortado.
    */
