@@ -36,6 +36,11 @@ const STATUS_MAX_LENGTH = 255
 // Tipos
 // ---------------------------------------------------------------------------
 
+interface AlteracoesCache {
+  cursos: string[]
+  estudantes: string[]
+}
+
 interface CursoCache {
   id: string
   matrizVinculo: number
@@ -181,7 +186,15 @@ export abstract class ImportacaoMatriculaService {
         })
       }
 
-      // --- 4. Transação de dados ---
+      // --- 4. Deduplicação por código de matrícula (a última ocorrência vence) ---
+      //
+      // A importação apaga todas as matrículas antes de inserir, então a única
+      // forma de violar `matricula_codigo_matricula_unique` é o próprio arquivo
+      // repetir o mesmo código em mais de uma linha. As linhas anteriores são
+      // descartadas aqui (fora da transação) e reportadas na resposta.
+      const descartadas = this.deduplicarPorCodigo(rawData)
+
+      // --- 5. Transação de dados ---
       let successRows = 0
       let processedRows = 0
 
@@ -199,9 +212,50 @@ export abstract class ImportacaoMatriculaService {
         for (let i = 0; i < rawData.length; i++) {
           const row = rawData[i]
           const rowNumber = i + 2 // +2 = header + first data row
+          const descartada = descartadas.get(i)
+
+          // Código repetido no arquivo: vale apenas a última ocorrência
+          if (descartada) {
+            processedRows++
+
+            erros.push({
+              column: 'matricula',
+              error:
+                `Matrícula "${descartada.codigo}" duplicada no arquivo — mantida a última ` +
+                `ocorrência (linha ${descartada.mantidaNaLinha})`,
+              registration: truncarTexto(descartada.codigo, LIMITES_COLUNAS.registration),
+              rowNumber,
+              studentName: truncarTexto(
+                row.nome_estudante?.trim() ?? null,
+                LIMITES_COLUNAS.studentName,
+              ),
+              value: truncarTexto(descartada.codigo, LIMITES_COLUNAS.value),
+            })
+
+            console.log(
+              `[Importacao] Matrícula duplicada: linha ${rowNumber} descartada ` +
+                `(mantida a linha ${descartada.mantidaNaLinha}, código ${descartada.codigo})`,
+            )
+            continue
+          }
+
+          // Cada linha roda em um savepoint: se o banco rejeitar a inserção, o
+          // rollback desfaz só esta linha e as seguintes continuam. Sem isso, o
+          // primeiro erro aborta a transação e todas as linhas seguintes falham
+          // com 25P02 ("current transaction is aborted").
+          const alteracoesCache: AlteracoesCache = { cursos: [], estudantes: [] }
 
           try {
-            const ok = await this.processarLinha(tx, row, rowNumber, cursoCache, estudanteCache)
+            const ok = await tx.transaction((txLinha) =>
+              this.processarLinha(
+                txLinha,
+                row,
+                rowNumber,
+                cursoCache,
+                estudanteCache,
+                alteracoesCache,
+              ),
+            )
 
             if (ok) {
               successRows++
@@ -209,6 +263,17 @@ export abstract class ImportacaoMatriculaService {
 
             processedRows++
           } catch (error) {
+            // O savepoint foi revertido: desfaz também o que esta linha
+            // adicionou aos caches, senão as próximas linhas reutilizariam
+            // curso/estudante que não existem mais no banco
+            for (const cursoKey of alteracoesCache.cursos) {
+              cursoCache.delete(cursoKey)
+            }
+
+            for (const emailKey of alteracoesCache.estudantes) {
+              estudanteCache.delete(emailKey)
+            }
+
             // Erro inesperado na linha → registra e continua
             processedRows++
             const errorMessage = extrairMensagemErro(error)
@@ -300,6 +365,48 @@ export abstract class ImportacaoMatriculaService {
     if (val instanceof Date) return val.toISOString().split('T')[0]
     return String(val)
   }
+
+  /**
+   * Mapeia as linhas descartadas por terem código de matrícula repetido.
+   *
+   * Vale sempre a ÚLTIMA ocorrência do código no arquivo (a linha mais abaixo):
+   * as anteriores são ignoradas e reportadas na resposta da importação.
+   * Linhas sem código continuam no fluxo normal para que a validação
+   * "Matrícula (código) é obrigatório" seja registrada como erro de linha.
+   */
+  private static deduplicarPorCodigo(
+    rawData: XLSXRow[],
+  ): Map<number, { codigo: string; mantidaNaLinha: number }> {
+    const ultimaOcorrencia = new Map<string, number>()
+
+    for (let i = 0; i < rawData.length; i++) {
+      const codigo = this.cellToString(rawData[i].matricula).trim()
+
+      if (codigo) {
+        ultimaOcorrencia.set(codigo, i)
+      }
+    }
+
+    const descartadas = new Map<number, { codigo: string; mantidaNaLinha: number }>()
+
+    for (let i = 0; i < rawData.length; i++) {
+      const codigo = this.cellToString(rawData[i].matricula).trim()
+
+      if (!codigo) continue
+
+      const ultima = ultimaOcorrencia.get(codigo)
+
+      if (ultima !== i) {
+        descartadas.set(i, { codigo, mantidaNaLinha: (ultima ?? i) + 2 })
+      }
+    }
+
+    return descartadas
+  }
+
+  // -----------------------------------------------------------------------
+  // Extração e validação de dados da linha
+  // -----------------------------------------------------------------------
 
   private static extrairDadosLinha(row: XLSXRow): DadosLinha {
     const nome = sanitizeString(this.cellToString(row.nome_estudante))
@@ -394,7 +501,7 @@ export abstract class ImportacaoMatriculaService {
   }
 
   // -----------------------------------------------------------------------
-  // Extração e validação de dados da linha
+  // Inferência de prazo de integralização
   // -----------------------------------------------------------------------
 
   private static inferirPrazoIntegralizacao(nomeCurso: string): number {
@@ -434,16 +541,13 @@ export abstract class ImportacaoMatriculaService {
     return 8
   }
 
-  // -----------------------------------------------------------------------
-  // Inferência de prazo de integralização
-  // -----------------------------------------------------------------------
-
   private static async processarLinha(
     tx: TxClient,
     row: XLSXRow,
     rowNumber: number,
     cursoCache: Map<string, CursoCache>,
     estudanteCache: Map<string, EstudanteCache>,
+    alteracoesCache: AlteracoesCache,
   ): Promise<boolean> {
     // Extrair dados da linha (lança erro se inválido)
     const dados = this.extrairDadosLinha(row)
@@ -491,6 +595,7 @@ export abstract class ImportacaoMatriculaService {
         prazoLimiteIntegralizacaoSemestres: novoCurso.prazoLimiteIntegralizacaoSemestres,
       }
       cursoCache.set(cursoKey, curso)
+      alteracoesCache.cursos.push(cursoKey)
 
       console.log(
         `[Importacao] Curso criado automaticamente: ${novoCurso.nome} (matriz ${novoCurso.matrizVinculo})`,
@@ -518,6 +623,7 @@ export abstract class ImportacaoMatriculaService {
 
       estudante = { id: novoEstudante.id }
       estudanteCache.set(emailKey, estudante)
+      alteracoesCache.estudantes.push(emailKey)
 
       console.log(`[Importacao] Estudante criado: ${dados.nome} (${dados.email})`)
     } else {

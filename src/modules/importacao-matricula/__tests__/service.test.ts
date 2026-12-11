@@ -47,6 +47,17 @@ interface DbCall {
 const txInsertCalls: DbCall[] = []
 const txDeleteCalls: unknown[] = []
 
+interface TxMock {
+  delete: (table: unknown) => Promise<void>
+  insert: (table: unknown) => {
+    values: (data: unknown) => { returning: () => Promise<unknown[]> }
+  }
+  select: () => {
+    from: () => { where: () => { limit: () => unknown[] } }
+  }
+  transaction: (callback: (t: TxMock) => Promise<unknown>) => Promise<unknown>
+}
+
 const cfg = {
   cursos: [] as unknown[],
   failTxDelete: false,
@@ -54,14 +65,14 @@ const cfg = {
 }
 
 mock.module('@/database/client', () => {
-  const tx = {
-    delete: (table: unknown) => {
+  const tx: TxMock = {
+    delete: (table) => {
       if (cfg.failTxDelete) return Promise.reject(new Error('Falha no delete da transação'))
       txDeleteCalls.push(table)
       return Promise.resolve()
     },
-    insert: (table: unknown) => ({
-      values: (data: unknown) => {
+    insert: (table) => ({
+      values: (data) => {
         txInsertCalls.push({ data: data as Record<string, unknown>, table })
         return {
           returning: () => Promise.resolve(cfg.txInsertReturning(table, data)),
@@ -75,6 +86,8 @@ mock.module('@/database/client', () => {
         }),
       }),
     }),
+    // Savepoint: no mock ele apenas executa o callback (sem rollback real)
+    transaction: (callback) => callback(tx),
   }
 
   return {
@@ -82,7 +95,7 @@ mock.module('@/database/client', () => {
       select: () => ({
         from: () => cfg.cursos,
       }),
-      transaction: (callback: (t: typeof tx) => Promise<unknown>) => callback(tx),
+      transaction: (callback: (t: TxMock) => Promise<unknown>) => callback(tx),
     },
   }
 })
@@ -259,6 +272,47 @@ describe('ImportacaoMatriculaService.importar - arquivo válido', () => {
     expect(txInsertCalls.filter((c) => c.table === matriculaTable)).toHaveLength(2)
   })
 
+  it('deve manter a última ocorrência quando o código de matrícula se repete', async () => {
+    mockSheetToJson.mockImplementation(() => [
+      linhaMatricula({
+        email_institucional: 'antigo@faculdade.edu.br',
+        nome_estudante: 'João Antigo',
+      }),
+      linhaMatricula({
+        email_institucional: 'atual@faculdade.edu.br',
+        nome_estudante: 'João Atual',
+      }),
+    ])
+
+    const result = await ImportacaoMatriculaService.importar(BUFFER, 'matriculas.xlsx')
+
+    expect(result).toMatchObject({
+      processedRows: 2,
+      successRows: 1,
+      totalRows: 2,
+    })
+
+    // A linha anterior é reportada como descartada, apontando a linha mantida
+    expect(result.errors).toHaveLength(1)
+    expect(result.errors[0]).toMatchObject({
+      column: 'matricula',
+      registration: '2024.1.0001',
+      rowNumber: 2,
+      studentName: 'João Antigo',
+      value: '2024.1.0001',
+    })
+    expect(result.errors[0].error).toContain('linha 3')
+
+    // Só a última ocorrência é inserida, com os dados dela
+    expect(txInsertCalls.filter((c) => c.table === matriculaTable)).toHaveLength(1)
+
+    const estudanteInsert = txInsertCalls.find((c) => c.table === estudanteTable)
+    expect(estudanteInsert?.data).toMatchObject({
+      email: 'atual@faculdade.edu.br',
+      nome: 'João Atual',
+    })
+  })
+
   it('deve reutilizar curso já existente no banco', async () => {
     cfg.cursos = [MOCK_CURSO_EXISTENTE]
     mockSheetToJson.mockImplementation(() => [linhaMatricula()])
@@ -371,6 +425,30 @@ describe('ImportacaoMatriculaService.importar - linhas com erro', () => {
     expect(result.errors[0].error).toContain('Email institucional inválido')
   })
 
+  it('deve continuar as linhas seguintes quando um insert falha no banco', async () => {
+    cfg.txInsertReturning.mockImplementation((table, data) => {
+      if (table === cursoTable) return [MOCK_CURSO]
+      if (table === estudanteTable) return [MOCK_ESTUDANTE]
+      if (table === matriculaTable) {
+        const codigo = (data as { codigoMatricula?: string }).codigoMatricula
+        return codigo === '2024.1.0001' ? [] : [MOCK_MATRICULA]
+      }
+      return []
+    })
+
+    mockSheetToJson.mockImplementation(() => [
+      linhaMatricula({ matricula: '2024.1.0001' }),
+      linhaMatricula({ matricula: '2024.1.0002' }),
+    ])
+
+    const result = await ImportacaoMatriculaService.importar(BUFFER, 'matriculas.xlsx')
+
+    expect(result.successRows).toBe(1)
+    expect(result.processedRows).toBe(2)
+    expect(result.errors).toHaveLength(1)
+    expect(result.errors[0].error).toContain('Falha ao criar matrícula')
+  })
+
   it('deve truncar registration longo registrado no erro de linha', async () => {
     const matriculaLonga = `2024.1.${'9'.repeat(50)}`
     mockSheetToJson.mockImplementation(() => [
@@ -386,11 +464,11 @@ describe('ImportacaoMatriculaService.importar - linhas com erro', () => {
 
   it('deve registrar erros de validação dos campos obrigatórios', async () => {
     mockSheetToJson.mockImplementation(() => [
-      linhaMatricula({ nome_estudante: '' }),
-      linhaMatricula({ data_de_ingresso: '' }),
-      linhaMatricula({ periodo_entrada: '' }),
-      linhaMatricula({ data_provavel_conclusao: '' }),
-      linhaMatricula({ periodo_atual: '0' }),
+      linhaMatricula({ matricula: '2024.1.0001', nome_estudante: '' }),
+      linhaMatricula({ data_de_ingresso: '', matricula: '2024.1.0002' }),
+      linhaMatricula({ matricula: '2024.1.0003', periodo_entrada: '' }),
+      linhaMatricula({ data_provavel_conclusao: '', matricula: '2024.1.0004' }),
+      linhaMatricula({ matricula: '2024.1.0005', periodo_atual: '0' }),
     ])
 
     const result = await ImportacaoMatriculaService.importar(BUFFER, 'matriculas.xlsx')
